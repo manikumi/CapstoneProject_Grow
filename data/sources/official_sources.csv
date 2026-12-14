@@ -1,0 +1,25 @@
+id,category,publisher,title,url,http_status,checked_on
+S01,SEBI guidance,SEBI,ELSS investor guide,https://investor.sebi.gov.in/elss.html,200,2026-12-07
+S02,SEBI guidance,SEBI,FAQs for mutual fund investors (Sep 2024),https://www.sebi.gov.in/sebi_data/faqfiles/sep-2024/1727242783639.pdf,200,2026-12-07
+S03,SEBI guidance,SEBI,Introduction to mutual funds (Jan 2024),https://investor.sebi.gov.in/pdf/reference-material/ppt/PPT-8-Introduction_to_Mutual_Funds_Investing_Jan24.pdf,200,2026-12-07
+S04,SEBI guidance,SEBI,SCORES investor complaint portal,https://scores.sebi.gov.in/,200,2026-12-07
+S05,AMFI guidance,AMFI,Understanding mutual funds booklet,https://www.amfiindia.com/uploads/AMFI_Understanding_Mutual_Funds_IAP_Booklet_Final_Website_version_860a5b77aa.pdf,200,2026-12-07
+S07,AMFI guidance,AMFI,When can I withdraw my investment,https://www.mutualfundssahihai.com/en/when-can-i-withdraw-my-investment,200,2026-12-07
+S08,AMFI guidance,AMFI,What are scheme related documents,https://www.mutualfundssahihai.com/en/what-are-scheme-related-documents-what-information-do-these-documents-provide,200,2026-12-07
+S09,All-scheme data,AMFI,Daily NAV file listing all schemes,https://portal.amfiindia.com/spages/NAVAll.txt,200,2026-12-07
+S10,All-scheme data,AMFI,Total expense ratio of mutual fund schemes,https://www.amfiindia.com/ter-of-mf-schemes,200,2026-12-07
+S11,Statement and tax guide,AMFI,Download consolidated account statement,https://www.amfiindia.com/online-center/download-cas,200,2026-12-07
+S12,Statement and tax guide,AMFI,How to get a capital gain statement,https://www.mutualfundssahihai.com/en/how-get-capital-gain-statement-mutual-funds,200,2026-12-07
+S13,Statement and tax guide,CAMS,Consolidated account statement,https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement,200,2026-12-07
+S14,Statement and tax guide,KFintech,Consolidated account statement,https://mfs.kfintech.com/investor/General/ConsolidatedAccountStatement,200,2026-12-07
+S15,Statement and tax guide,KFintech,Capital gains statement,https://mfs.kfintech.com/investor/General/CapitalGainsLossAccountStatement,200,2026-12-07
+S16,Statement and tax guide,MF Central,MF Central portal,https://www.mfcentral.com/,200,2026-12-07
+S17,Statement and tax guide,Groww,ELSS report,https://groww.in/help/mutual-funds/order/how-to-download-tax-statement--for-elss--77,200,2026-12-07
+S18,Statement and tax guide,Groww,Tax proof for section 80C,https://groww.in/help/my-account/ma-others/where-can-i-get-the-tax-proof-for-section-80c,200,2026-12-07
+S19,Statement and tax guide,Groww,Transaction history,https://groww.in/help/my-account/ma-others/where-can-i-get-the-transaction-history,200,2026-12-07
+S20,Statement and tax guide,Groww,Profit and loss statement for tax,https://groww.in/help/my-account/ma-others/where-can-i-get-the-profit-loss-statement-for-tax,200,2026-12-07
+S21,AMC documents,HDFC Mutual Fund,Key Information Memorandum list,https://www.hdfcfund.com/investor-services/fund-documents/kim,200,2026-12-07
+S22,AMC documents,HDFC Mutual Fund,Factsheets,https://www.hdfcfund.com/investor-services/factsheets,200,2026-12-07
+S23,AMC documents,HDFC Mutual Fund,KIM - HDFC Large Cap Fund (May 2025),"https://files.hdfcfund.com/s3fs-public/KIM/2025-05/KIM%20-%20HDFC%20Large%20Cap%20Fund%20dated%20May%2030,%202025.pdf",200,2026-12-07
+S24,AMC documents,HDFC Mutual Fund,SID - HDFC Banking and Financial Services Fund (Nov 2025),"https://files.hdfcfund.com/s3fs-public/SID/2025-11/SID%20-%20HDFC%20Banking%20&%20Financial%20Services%20Fund%20dated%20November%2021,%202025_1.pdf",200,2026-12-07
+S25,AMC documents,SBI Mutual Fund,Factsheets,https://www.sbimf.com/factsheets,200,2026-12-07

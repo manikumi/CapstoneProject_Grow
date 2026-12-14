@@ -1,0 +1,8 @@
+# Scraped page content: keep local, do not publish
+data/processed/
+__pycache__/
+.env
+*.db
+.venv/
+data/reviews/
+.pytest_cache/
