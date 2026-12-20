@@ -4,6 +4,8 @@ Answers investor questions from official and help-centre sources, and turns app 
 
 - What and why: [problem statement](docs/problemStatement.md), [architecture](docs/architecture.md)
 - Deployment: [deployment plan](docs/deployment-plan.md)
+- Results: [evals report](docs/evals-report.md) (golden dataset, adversarial tests, scores)
+- Sources: [source manifest](source-manifest/README.md) (every URL in the index)
 
 ## Setup
 
