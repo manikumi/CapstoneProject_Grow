@@ -17,7 +17,7 @@ Build a **Groww chatbot** that:
 2. Answers questions about issues for which Groww support agents have already given a resolution.
 3. Fetches Android Google Play Store reviews, then appends the results to a Google Doc and prepares them as a Gmail draft, subject to the human approval gate.
 
-Investors use the chatbot through a chat page. Refusals and other fixed messages appear at once; a generated answer appears only after a human approves it.
+Investors use the chatbot through a chat page. Refusals and other fixed messages appear at once; a generated answer that passes the reviewer agent appears at once, and one that fails waits for a human.
 
 ## 2. The problem
 

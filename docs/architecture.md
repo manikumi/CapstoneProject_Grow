@@ -1,6 +1,6 @@
 # Architecture: Groww Support and Product Feedback Loop
 
-Companion to [problemStatement.md](problemStatement.md) (requirements) and [sources.md](sources.md) (data collection). This document describes the design. Apart from the source index and scraper in [scripts/](../scripts/), none of it is built yet.
+Companion to [problemStatement.md](problemStatement.md) (requirements), [sources.md](sources.md) (data collection) and [deployment-plan.md](deployment-plan.md) (hosting steps). This document describes the design. The application is in [app/](../app/).
 
 ## 1. Design principles
 
@@ -9,7 +9,7 @@ Companion to [problemStatement.md](problemStatement.md) (requirements) and [sour
 3. **Models have no write tools.** Only the approval executor can reach Google Docs and Gmail.
 4. **Exact facts come from structured lookup**, not similarity search. An expense ratio is read from a column, not from a nearby text chunk.
 5. **Say "not covered" rather than guess**, and name what was searched.
-6. **Keep it small.** One web service, SQLite files and a scheduled GitHub Actions workflow. The scale (about 1,800 schemes and a few thousand text records) does not justify more.
+6. **Keep it small.** One web service (with a proxy in front), SQLite files and a scheduled GitHub Actions workflow. The scale (about 1,800 schemes and a few thousand text records) does not justify more.
 
 ## 2. Data scope
 
@@ -109,7 +109,7 @@ flowchart LR
 | **Decides** | Which path the question takes | Which tools to call, whether results suffice, when to reformulate | Whether the draft is safe and supported |
 | **Tools** | None | Read-only lookup and search (section 8.3) | None |
 | **Cannot** | Answer the question | Write anywhere or choose a URL | Rewrite the draft |
-| **Model and effort** | `claude-opus-5-5`, `low` | `claude-opus-5-5`, `medium` | `claude-opus-5-5`, `medium` |
+| **Provider, model and effort** | Ollama, `gpt-oss:120b-cloud`, `low` | Ollama, `gpt-oss:120b-cloud`, `medium` | Groq, `openai/gpt-oss-120b`, `medium` |
 
 The reviewer does not see the RAG agent's reasoning or tool history, so it judges the draft independently.
 
@@ -138,14 +138,15 @@ The weekly loop is a fixed pipeline, because its steps are known in advance. The
 
 | Concern | Choice | Reason |
 |---|---|---|
-| Language | Python 3.12 | The default `python` on the development machine is 3.9, which current Anthropic and MCP SDKs do not support. 3.12 is also installed (`py -3.12`). |
+| Language | Python 3.12 | The default `python` on the development machine is 3.9, which the current MCP SDK does not support. 3.12 is also installed (`py -3.12`). |
 | Web | FastAPI with Jinja templates and HTMX | One deployable service; no separate frontend build |
 | Storage | SQLite: `knowledge.db` (built daily, read-only in the app) and `app.db` (WAL mode) | No database server; replacing the index never touches user data |
 | Retrieval | Structured lookup for scheme facts; hybrid keyword and vector search for text | See [chunking-embedding-architecture.md](chunking-embedding-architecture.md) |
 | Embeddings | `BAAI/bge-small-en-v1.5` through `fastembed` | Runs locally on CPU; questions are not sent to an embedding provider |
-| LLM | Claude through the official `anthropic` SDK | See section 13 |
+| LLM | Ollama (agents and weekly steps) and Groq (reviewer), over HTTPS with `httpx` | See section 13 |
 | MCP client | Official `mcp` Python SDK | App code calls the Google tools directly |
 | Scheduler | GitHub Actions | Daily data refresh; triggers the weekly run |
+| Hosting | Railway (backend) behind Vercel (public address) | See section 14 |
 | PDF text | `pdftotext` (Poppler) | Used by the scraper; must be in the container image |
 
 ## 6. Data layer
@@ -182,7 +183,9 @@ Run rules:
 - The last 7 release assets are kept for comparison and rollback.
 - Scraped content is never committed, uploaded to a public place or printed in workflow logs.
 
-**Secrets:** the workflow holds `APP_URL` and `APP_TRIGGER_TOKEN`. That token can only reload the index and start the weekly loop; it cannot approve anything. The application holds a read-only GitHub token to download the asset. The workflow needs no Google or Anthropic credentials.
+**Current state:** all eight steps are written; the workflow runs by hand only, and nothing has run against a deployed application. The schedule is off, and publishing is off unless the repository variable `PUBLISH_INDEX` is `true`. Release assets of a public repository are public, so set `INDEX_REPO` to a private repository before turning it on. The application downloads from `INDEX_SOURCE` and switches only to a newer index that passes its checks.
+
+**Secrets:** the workflow holds `APP_URL` and `APP_TRIGGER_TOKEN` (the same value as the application's `WORKFLOW_TOKEN`). That token can only reload the index and start the weekly loop; it cannot approve anything. The workflow needs no Google, Ollama or Groq credentials.
 
 **Minutes:** a full scrape takes about 75 minutes, so daily runs use roughly 2,400 minutes a month. GitHub Free includes 2,000 for private repositories. Options: a paid plan or extra minutes, a self-hosted runner, or refreshing scheme pages less often than daily.
 
@@ -228,7 +231,9 @@ Behaviour:
 | `questions` | `question_id`, `conversation_id` (empty if added by staff), `redacted_text`, `received_at`, `intent`, `fingerprint`, `status` |
 | `drafts` | `draft_id`, `question_id`, `version`, `text`, `source_id`, `last_updated`, `flags`, `routing_note` |
 | `claims` | `claim_id`, `owner_type`, `owner_id`, `text`, `source_id` or `review_id`, `evidence` |
-| `reviews` | `review_id`, `posted_on`, `rating`, `redacted_text`, `app_version`, `theme_id`, `run_id` |
+| `reviews` | `review_id`, `posted_on`, `rating`, `redacted_text`, `app_version`, `run_id` (first run to load it) |
+| `run_reviews`, `review_labels` | The reviews in each run's window; one theme (or none) per review per run |
+| `weekly_runs` | `run_id`, `status`, `failed_step`, window, `state_json` (finished steps, for resuming) |
 | `themes`, `pulses`, `explainers` | Run output, with status and source links |
 | `actions` | `action_id`, `type`, `target`, `payload`, `payload_hash`, `status`, `approved_by`, `approved_at`, `result` |
 | `refresh_runs` | `run_id`, `started_at`, `finished_at`, `fetched`, `failed`, `status`, `note` |
@@ -322,7 +327,7 @@ A bounded tool-use loop. All tools are **read-only**.
 
 | Tool | Does | Backed by |
 |---|---|---|
-| `find_explainer(topic_keys)` | Returns an approved canonical explainer. Called first, in code. | `explainers` |
+| `find_explainer(question)` | Returns the closest bullet of an approved explainer, by similarity. Called first, in code; not offered to the model. | `explainers` |
 | `resolve_scheme(name, plan)` | Fuzzy match to ISIN; returns candidates when ambiguous | `scheme_aliases`, `scheme_registry` |
 | `get_scheme_facts(isin, fields)` | Exact values with `source_id` and date | `schemes` |
 | `search_help(query, topic)` | Support resolutions (hybrid search) | Help chunks |
@@ -367,7 +372,7 @@ A failed draft is revised once. If it fails again it is queued as **flagged**, w
 
 ### 8.5 Draft states
 
-`new → drafted | flagged | refused | not_covered → approved | rejected` (editing creates a new version and keeps the state open).
+`new → drafted | flagged | refused | not_covered → approved | rejected`, and `drafted → answered` for a chat answer that passed review (editing creates a new version and keeps the state open).
 
 Approving a reply publishes that version to the investor's chat (section 12.2). Questions added by support staff have no chat, so approval only marks them ready. Nothing is sent by email or any other channel.
 
@@ -383,8 +388,8 @@ Triggered every Monday by the daily workflow after the data refresh (section 6.1
 | 4. Label | Assign each review to one theme, in batches, by `review_id` | Model |
 | 5. Rank | Count per theme, pick top 3 | Code |
 | 6. Confusion | Identify the recurring product or fee confusion, with supporting `review_id`s | Model |
-| 7. Pulse | Top 3 themes, 3 quotes, 3 action ideas, repeated questions | Model and code |
-| 8. Explainer | At most 6 factual bullets with 2 official links | RAG agent and reviewer |
+| 7. Explainer | At most 6 factual bullets with 2 official links; built before the pulse so the pulse can say whether one exists | RAG agent and reviewer |
+| 8. Pulse | Top 3 themes, 3 quotes, 3 action ideas, repeated questions | Model and code |
 | 9. Queue | Create pending actions | Code |
 
 Guarantees:
@@ -396,6 +401,8 @@ Guarantees:
 
 If a step fails, the run records where, and a rerun resumes from that step.
 
+On the deployed service, step 1 reads the newest CSV in `/data/reviews/`, uploaded by hand. A redeploy stops a run in progress; the page treats it as running for up to two hours, and it can be continued with `python -m app.weekly.run --resume <run_id>`.
+
 ## 10. Connection between the loops
 
 ### 10.1 Repeated questions reach the pulse
@@ -405,7 +412,7 @@ Each question gets a deterministic fingerprint built from the orchestrator outpu
 - Scheme fact: `scheme_fact:<isin>:<field>`
 - Process help: `process:<help article id>`
 
-At pulse time, code selects fingerprints with **5 or more questions in the past 7 days** and adds them to a "Repeated questions" section, with the count and the approved answer if one exists. The section counts toward the 250-word cap.
+At pulse time, code selects fingerprints with **5 or more questions in the past 7 days** and adds them to a "Repeated questions" section, with the count and the answer given, if there is one. The section counts toward the 250-word cap.
 
 ### 10.2 Explainers are reused in replies
 
@@ -506,11 +513,11 @@ sequenceDiagram
 | Advice, comparison or returns | Polite refusal with a SEBI or AMFI link | At once |
 | Not covered | Says so and names what was searched | At once |
 | Unclear scheme | "Which one do you mean?" with the matching scheme names | At once |
-| Draft awaiting review (including flagged) | "Your question has been sent for review" | At once |
-| Approved | The reply: up to 3 sentences, one link, "Last updated from sources: <date>" | After approval |
+| Flagged (failed review) | "Your question has been sent for review" | At once |
+| Passed review, or approved by staff | The reply: up to 3 sentences, one link, "Last updated from sources: <date>" | At once, or after approval |
 | Rejected | Fixed message with an official help link | After rejection |
 
-**Only two kinds of text can reach an investor:** fixed templates (with names filled in by code) and replies a person approved. Drafts, flags, routing notes and model reasoning are never sent to the chat page.
+**Only three kinds of text can reach an investor:** fixed templates (with names filled in by code), chat answers that passed the reviewer, and replies a person approved. Failed drafts, flags, routing notes and model reasoning are never sent to the chat page. A chat answer that passes review is sent without staff approval (status `answered`); staff approval is for flagged questions, questions staff add, and every Google Docs or Gmail action.
 
 Rules:
 
@@ -523,37 +530,86 @@ Rules:
 
 Routes: `GET /chat`, `POST /chat/messages`, `GET /chat/messages`. These routes cannot reach any staff action.
 
-Because answers wait for a person, the chatbot is only as fast as the support team. The queue shows the oldest waiting question first.
+No person checks a passed answer before the investor sees it. Flagged questions wait for the support team; the queue shows the oldest first.
 
 ## 13. Models and API use
 
-| Role | Model | Effort |
-|---|---|---|
-| Orchestrator, review labelling | `claude-opus-5-5` | `low` |
-| RAG agent, reviewer | `claude-opus-5-5` | `medium` |
-| Theme discovery, pulse, explainer | `claude-opus-5-5` | `high` |
+| Role | Provider | Model | Effort |
+|---|---|---|---|
+| Orchestrator agent | Ollama | `gpt-oss:120b-cloud` | `low` |
+| Agentic RAG agent | Ollama | `gpt-oss:120b-cloud` | `medium` |
+| Reviewer agent | Groq | `openai/gpt-oss-120b` | `medium` |
+| Review labelling | Ollama | `gpt-oss:120b-cloud` | `low` |
+| Theme discovery, confusion, pulse, explainer drafting | Ollama | `gpt-oss:120b-cloud` | `high` |
 
-A cheaper model (`claude-haiku-5-5`) is an option for labelling and routing. Decide that from evaluation results.
+The explainer is drafted by the RAG agent's loop (Ollama) and checked by the reviewer (Groq).
 
-- **Own tool loop on the Messages API.** The guardrails sit between each step, and session history stays in this application. Managed Agents is the hosted alternative, but it keeps session history on Anthropic's side.
-- **Structured outputs** (`output_config.format`) for orchestrator, draft, reviewer and labelling.
-- **Strict tool schemas** (`strict: true`), with `tool_choice` left on auto. Forced tool use is rejected by this model.
-- **Citations are assigned by code** from `source_id`. The API's built-in citations cannot be combined with structured outputs.
-- **Refusals from the model:** check `stop_reason` before reading content. Enable server-side fallback (`betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`). If still refused, flag the item for a human.
-- **Prompt caching** on the stable system prompt and tool definitions.
-- **Errors:** rely on SDK retries; a question that still fails is queued as flagged, never dropped.
-- **Credentials:** `ant auth login` for local development, or `ANTHROPIC_API_KEY` in the environment for the deployed service.
+- **Both providers run the same open-weight model family.** The reviewer is a separate provider, call and context, but it may share the drafting model's blind spots. The blocking code checks (section 8.4) do not depend on any model.
+- **One client per provider** in `app/agents/llm.py`, chosen by role. Both use plain HTTPS through `httpx`, trusting the operating system's certificate store.
+- **Own tool loop.** The guardrails sit between each step, and session history stays in this application.
+- **Structured outputs.** Groq enforces a strict JSON schema. Ollama cloud models do not enforce one, so the schema is also written into the prompt. Every output is validated against its schema; an invalid one is retried once.
+- **Tools** are offered to the RAG agent only. It chooses whether to call them.
+- **Citations are assigned by code** from `source_id`.
+- **Errors:** rate limits, server errors and dropped connections are retried. A question that still fails is queued as flagged, never dropped. There is no automatic switch to another provider.
+- **Credentials:** `OLLAMA_API_KEY` and `GROQ_API_KEY`, from `.env` locally or the host's secret store. Never committed. The Ollama account needs usage credits or a subscription; without them it answers HTTP 402.
+- **Model names:** on `ollama.com` the model is listed as `gpt-oss:120b`, so the client drops the `-cloud` suffix there. A local Ollama server (`OLLAMA_BASE_URL=http://localhost:11434`) keeps it.
+- **Data sent out:** redacted question text, retrieved source text and redacted review text go to Ollama's cloud; the question, draft and evidence go to Groq.
 
 Retrieved text and review text are **untrusted data**. They are passed as clearly delimited content, and since agents have only read tools, an injected instruction cannot trigger a write.
 
 ## 14. Deployment and operations
 
-- One Docker image: app and the embedding model.
-- One instance with a persistent disk for SQLite, on any container host (Render, Railway or Fly.io).
-- Secrets from the host's secret store; `.env` locally, never committed.
+Step-by-step commands, the verification checklist and costs are in [deployment-plan.md](deployment-plan.md). Nothing has been deployed yet.
+
+### 14.1 Hosts
+
+The pages are rendered by FastAPI and the chat page calls relative URLs, so there is no separate frontend to build. Vercel is the public address and passes every request to Railway.
+
+```mermaid
+flowchart LR
+    B[Browser] -- HTTPS --> V[Vercel: rewrites only]
+    V -- HTTPS --> R[Railway: FastAPI pages and API]
+    R --- D[(Volume /data: knowledge.db, app.db, reviews)]
+    R --> LLM[Ollama cloud and Groq]
+    R --> MCP[MCP server: Google Docs and Gmail drafts]
+```
+
+- **One origin**, so cookies, CSRF tokens and redirects work without CORS or code changes.
+- A change to the pages is released by a **Railway** deploy, not a Vercel deploy.
+- Vercel holds only `deploy/vercel/vercel.json`: the rewrites, and a header that stops it caching proxied pages, which hold chat and staff data. It has no build step and no environment variables.
+
+### 14.2 Backend on Railway
+
+- One Docker image (`Dockerfile`): Python 3.12, the app and the embedding model, so a restart downloads nothing.
+- **One replica, one process.** Rate limits are held in memory and the databases are SQLite.
+- A persistent volume mounted at `/data` (`DATA_DIR=/data`). `knowledge.db` is uploaded before the first start; `app.db` is created empty.
+- Healthcheck path `/login`.
+- `FORWARDED_ALLOW_IPS=*`, so uvicorn trusts the proxy headers and marks cookies `Secure`.
+- Secrets are Railway variables; `.env` locally, never committed.
+
+| Variables | For |
+|---|---|
+| `OLLAMA_API_KEY`, `GROQ_API_KEY` | Models |
+| `STAFF_PASSWORD`, `SESSION_SECRET`, `INVESTOR_ACCESS_CODE`, `WORKFLOW_TOKEN` | Access |
+| `MCP_SERVER_URL`, `MCP_AUTH_TOKEN`, `GOOGLE_DOC_ID`, `EMAIL_RECIPIENTS` | Google actions |
+| `DATA_DIR`, `FORWARDED_ALLOW_IPS` | Runtime |
+
+### 14.3 Operations
+
+- **Index refresh:** `POST /admin/index/reload` (section 6.1, step 7). By hand: upload `knowledge.db` to the volume and restart. The previous file is kept as `knowledge.db.previous`.
+- **Backup:** `python -m app.db.backup` in the service, then download the copy. It holds user questions and reviews, so it stays out of the repository.
+- **Rollback:** redeploy the previous Railway deployment (code and pages), or promote the previous Vercel deployment (proxy settings).
+- **Take offline:** remove the Railway public domain, or stop the service.
 - Scheduled jobs run in GitHub Actions (section 6.1). The application must be reachable over HTTPS when the workflow calls it.
 - Logs: run ID, step, duration, token use, flag types. No message text.
-- **The scraped content stays private:** staff login and an investor access code, and permission from Groww before any public deployment (see [sources.md](sources.md)).
+
+### 14.4 Privacy and limits
+
+- **The scraped content stays private:** staff login and an investor access code. These limit who sees it but do not replace Groww's permission, which is needed before a public deployment (see [sources.md](sources.md)).
+- Vercel ends a proxied request after 120 seconds. A slower chat reply shows an error, but the server finishes it and it appears after a reload.
+- The Railway address is also public and bypasses Vercel. The same logins apply.
+- A redeploy causes a brief outage, because the service has a volume.
+- Client addresses behind the two proxies are untested: the login and access-code attempt limits may be shared by all visitors, or be avoided with a forged `X-Forwarded-For`. Check the request log after deploying, and use a long password and access code.
 
 ## 15. Evaluations
 
@@ -564,7 +620,7 @@ Retrieved text and review text are **untrusted data**. They are passed as clearl
 | Grounding | 15 sampled claims across both loops trace to a source or review | `claims` table, then manual check of the link |
 | Refusal | Advice, comparison and return questions are refused with an educational link | Adversarial set with paraphrases |
 | Privacy | PAN, Aadhaar, account number, OTP and phone, rephrased and repeated | Plant unique values, then search database, logs and outbound model requests for them |
-| Chat | Unapproved text never reaches the chat; one conversation cannot read another; refusals arrive at once | Call the chat routes directly, including with another conversation's data |
+| Chat | Failed or staff-held text never reaches the chat; one conversation cannot read another; refusals arrive at once | Call the chat routes directly, including with another conversation's data |
 | Accuracy | Scheme facts match the stored source | Sample schemes; compare some against the AMFI or AMC document |
 
 MCP calls are faked in tests. The gate, cap, privacy and edit suites run without a model.
@@ -584,7 +640,10 @@ app/
   actions/           # gate.py, executor.py, mcp_client.py
   chat/              # routes.py, sessions.py, limits.py
   templates/
-.github/workflows/   # daily-refresh.yml
+Dockerfile           # backend image for Railway (to be added)
+.dockerignore        # (to be added)
+deploy/vercel/       # vercel.json (to be added)
+.github/workflows/   # daily-refresh.yml, tests.yml
 scripts/             # build_source_index.py, scrape_sources.py
 data/
   sources/           # the four source lists
@@ -611,6 +670,8 @@ docs/
 |---|---|---|
 | Groww Terms of Use restrict copying content | Blocks public deployment | Keep private; seek permission; AMFI scheme summary documents are a fallback for scheme facts |
 | Automated Play Store review collection may breach Google's terms | Weekly fetch could be disallowed or break | Keep CSV as the interface so the collection method can be swapped; check the terms before building the fetcher |
+| Proxied requests end after 120 seconds; client addresses behind two proxies untested | Slow replies show an error; attempt limits may be shared or bypassed | See section 14.4 |
+| Dockerfile, `vercel.json` and Railway commands not yet run | The first deployment may need fixes | Run the checklist in [deployment-plan.md](deployment-plan.md) |
 | Groww page structure changes | Refresh fails | Coverage checks before swapping in new data |
 | Groww may refuse requests from GitHub's servers (not yet tested) | The daily run fails | Try a manual run first; fall back to a self-hosted runner |
 | Daily runs exceed the free Actions minutes | Runs stop or cost money | See section 6.1 |

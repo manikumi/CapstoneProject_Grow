@@ -1,0 +1,6 @@
+{% set active = "pulse" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+<p><a href="/pulse">&larr; Back to weekly pulse</a></p>
+{{ ui.header(theme[0], theme[1] ~ ' (' ~ theme[2] ~ ' reviews)') }}
+<div class="table-wrap"><table><thead><tr><th>Review id</th><th>Date</th><th>Stars</th><th>Text (redacted)</th></tr></thead><tbody>
+{% for r in reviews %}<tr><td class="mono">{{ r[0] }}</td><td class="mono">{{ r[1] }}</td><td class="mono">{{ r[2] }}</td><td>{{ r[3] }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

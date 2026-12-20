@@ -1,0 +1,22 @@
+{% set active = "approvals" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+{{ ui.header('Approvals', 'Each action is approved on its own. Approving runs only that action.') }}
+{{ ui.banner('The system never sends email: Gmail actions create a draft.') }}
+{% if message %}{{ ui.banner(message, 'error') }}{% endif %}
+{% if not can_run %}{{ ui.banner('No MCP server is configured, so actions cannot be approved yet.', 'warning') }}{% endif %}
+{% set names = {'doc_append_pulse':'Append pulse to Google Doc', 'doc_append_explainer':'Append explainer to Google Doc', 'gmail_draft':'Create Gmail draft'} %}
+{% for a in actions %}<article class="card{% if a.status == 'failed' %} attention{% endif %}">
+<div class="row between"><h3>{{ names.get(a.type, a.type) }}</h3>{{ ui.badge(a.status) }}</div>
+<p>To <code>{{ a.target or '(not set)' }}</code></p>
+{% if a.approved_by %}<p class="muted">Approved by {{ a.approved_by }} at {{ a.approved_at }}</p>{% endif %}
+{% if a.type == 'doc_append_explainer' %}<p class="muted">Approving this also lets replies reuse the explainer. Rejecting it retires the explainer.</p>{% endif %}
+<pre>{{ a.payload }}</pre>
+{% if a.result %}<p class="well mono">Result: {{ a.result }}</p>{% endif %}
+{% if a.status in ('pending', 'failed') %}<footer class="row">
+{% if a.status == 'pending' %}<form class="inline" method="post" action="/actions/{{ a.action_id }}/approve">{{ ui.csrf_field(csrf) }}<input type="hidden" name="payload_hash" value="{{ a.payload_hash }}"><button class="primary" {% if not can_run %}disabled{% endif %}>{{ ui.icon('check') }}Approve and run this action</button></form>
+{% else %}<form class="inline" method="post" action="/actions/{{ a.action_id }}/retry">{{ ui.csrf_field(csrf) }}<button class="primary" {% if not can_run %}disabled{% endif %}>Retry</button></form>{% endif %}
+<form class="inline" method="post" action="/actions/{{ a.action_id }}/reject">{{ ui.csrf_field(csrf) }}<button class="danger">{{ ui.icon('cross') }}Reject</button></form>
+</footer>
+<details><summary>Edit (needs approval again)</summary>
+<form class="panel" method="post" action="/actions/{{ a.action_id }}/edit">{{ ui.csrf_field(csrf) }}<textarea class="code" name="payload" rows="8" aria-label="Payload">{{ a.payload }}</textarea><button class="primary">Save edit</button></form></details>{% endif %}
+</article>{% else %}{{ ui.empty('No actions yet.') }}{% endfor %}
+{% endblock %}

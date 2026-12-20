@@ -1,0 +1,15 @@
+{% set active = "pulse" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+<div class="row between page-head"><h1>Weekly pulse</h1>
+<form method="post" action="/runs/weekly">{{ ui.csrf_field(csrf) }}<button class="primary" {% if not can_run %}disabled{% endif %}>Run now</button></form></div>
+{% if message %}{{ ui.banner(message) }}{% endif %}
+{% if latest %}<article class="card"><div class="row between"><h2>Latest</h2><span class="mono muted">{{ latest[4] }} &middot; {{ latest[3] }} words</span></div><pre>{{ latest[2] }}</pre></article>
+<section class="card"><h3>Top themes: drill down</h3>
+{% set most = (themes|map(attribute=2)|max) if themes else 1 %}
+<ol class="ranked">{% for t in themes %}<li><div class="row between"><a href="/pulse/themes/{{ t[0] }}">{{ loop.index }}. {{ t[1] }}</a><span class="mono muted">{{ t[2] }} reviews</span></div>
+<div class="bar"><i style="width:{{ (100 * t[2] / (most or 1))|round|int }}%"></i></div></li>{% endfor %}</ol></section>
+{% else %}{{ ui.empty('No pulse yet.') }}{% endif %}
+<section class="stack"><h2>Runs</h2>
+<div class="table-wrap"><table><thead><tr><th>Started</th><th>Window</th><th>Status</th><th>Failed step</th></tr></thead><tbody>
+{% for r in runs %}<tr><td class="mono">{{ r[1] }}</td><td class="mono">{{ r[4] }} to {{ r[5] }}</td><td>{{ ui.badge(r[2]) }}</td><td>{{ r[3] or '' }} {{ r[6] or '' }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

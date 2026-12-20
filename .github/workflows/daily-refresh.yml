@@ -1,0 +1,140 @@
+name: daily-refresh
+
+# Daily refresh (architecture section 6.1). Job `refresh` is steps 1 to 6; job
+# `notify` is steps 7 and 8, the only calls made to the application.
+on:
+  workflow_dispatch:
+    inputs:
+      kinds:
+        description: "What to scrape (space separated: documents help schemes)"
+        default: "documents help schemes"
+      weekly:
+        description: "Also start the weekly run (scheduled runs do this on Mondays)"
+        type: boolean
+        default: false
+  # Turned on at task 1.18, once the choice about Actions minutes is made:
+  # schedule:
+  #   - cron: "45 3 * * *"   # 9:15 AM IST
+
+permissions:
+  contents: write   # releases
+
+concurrency: daily-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    env:
+      # Set INDEX_REPO to a private repository (with secret INDEX_REPO_TOKEN) to keep the index private.
+      INDEX_REPO: ${{ vars.INDEX_REPO || github.repository }}
+      GH_TOKEN: ${{ secrets.INDEX_REPO_TOKEN || github.token }}
+      # Release assets of a public repository are public. Publishing stays off
+      # until the repository variable PUBLISH_INDEX is set to "true" (plan, section 8).
+      PUBLISH: ${{ vars.PUBLISH_INDEX == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: pip install -r requirements.txt
+
+      - name: 1. Download the previous build
+        run: |
+          mkdir -p data/processed previous
+          tag=$(gh release list --repo "$INDEX_REPO" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("index-"))][0].tagName' || true)
+          if [ -n "$tag" ]; then
+            echo "Previous build: $tag"
+            gh release download "$tag" --repo "$INDEX_REPO" --dir previous || true
+            [ -f previous/processed.tar.gz ] && tar -xzf previous/processed.tar.gz -C data/processed
+            [ -f previous/knowledge.db ] && cp previous/knowledge.db previous.db
+          else
+            echo "No previous build; starting fresh."
+          fi
+          cp -r data/processed previous_processed 2>/dev/null || true
+
+      - name: 2. Rebuild the source lists
+        run: python scripts/build_source_index.py
+
+      - name: 3. Scrape
+        run: python -m app.scraping.service --refetch ${{ inputs.kinds || 'documents help schemes' }}
+
+      - name: 3b. Coverage checks against the previous build
+        run: |
+          if [ -d previous_processed ]; then
+            python -m app.scraping.validate data/processed previous_processed
+          else
+            python -m app.scraping.validate data/processed
+          fi
+
+      - name: 4 and 5. Build and check the index
+        run: |
+          if [ -f previous.db ]; then
+            python -m app.indexing.build --previous previous.db
+          else
+            python -m app.indexing.build
+          fi
+
+      - name: Show a summary
+        if: always()
+        run: |
+          ls -la data/processed || true
+          tail -n 20 data/processed/scrape.log || true
+
+      - name: 6. Publish
+        id: publish
+        if: env.PUBLISH == 'true'
+        run: |
+          day=$(date -u +%F)
+          tar -czf processed.tar.gz -C data/processed documents.jsonl help_articles.jsonl schemes.jsonl
+          if gh release view "index-$day" --repo "$INDEX_REPO" >/dev/null 2>&1; then
+            gh release upload "index-$day" data/processed/knowledge.db processed.tar.gz --repo "$INDEX_REPO" --clobber
+          else
+            gh release create "index-$day" data/processed/knowledge.db processed.tar.gz --repo "$INDEX_REPO" \
+              --title "Index $day" --notes "Daily knowledge index" --prerelease
+          fi
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          # keep the last 7
+          gh release list --repo "$INDEX_REPO" --limit 100 --json tagName -q '[.[] | select(.tagName | startswith("index-"))] | sort_by(.tagName) | reverse | .[7:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --repo "$INDEX_REPO" --cleanup-tag --yes; done
+
+      - name: Publishing is off
+        if: env.PUBLISH != 'true'
+        run: echo "Index built and checked but not published (PUBLISH_INDEX is not true)."
+
+  notify:
+    needs: refresh
+    if: ${{ !cancelled() }}   # also after a failed refresh: the weekly run then uses the old index
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {}
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      APP_TRIGGER_TOKEN: ${{ secrets.APP_TRIGGER_TOKEN }}   # the application's WORKFLOW_TOKEN
+    steps:
+      - name: 7. Reload the index
+        if: needs.refresh.outputs.published == 'true'
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL is not set; nothing to reload."; exit 0; fi
+          case "$APP_URL" in https://*) ;; *) echo "APP_URL must start with https://"; exit 1 ;; esac
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 600 -X POST \
+            -H "Authorization: Bearer $APP_TRIGGER_TOKEN" "${APP_URL%/}/admin/index/reload")
+          cat body.json; echo
+          [ "$code" = "200" ]
+
+      - name: 8. Start the weekly run
+        if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.weekly) || github.event_name == 'schedule') }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" != "1" ]; then
+            echo "Not Monday."; exit 0
+          fi
+          if [ -z "$APP_URL" ]; then echo "APP_URL is not set; weekly run not started."; exit 0; fi
+          case "$APP_URL" in https://*) ;; *) echo "APP_URL must start with https://"; exit 1 ;; esac
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 120 -X POST \
+            -H "Authorization: Bearer $APP_TRIGGER_TOKEN" "${APP_URL%/}/runs/weekly")
+          cat body.json; echo
+          [ "$code" = "202" ] || [ "$code" = "409" ]   # 409: a run is already in progress

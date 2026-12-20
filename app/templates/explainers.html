@@ -1,0 +1,15 @@
+{% set active = "explainers" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+{{ ui.header('Canonical explainers', 'Replies reuse active explainers only. An explainer becomes active when you approve it here or approve its Doc action.') }}
+{% if message %}{{ ui.banner(message, 'error') }}{% endif %}
+{% for e in items %}<article class="card">
+<div class="row between"><h3>{{ e.topic }}</h3>{{ ui.badge(e.status) }}</div>
+<div class="row"><span class="muted">Keys:</span>{% for k in e.topic_keys %}<span class="chip">{{ k }}</span>{% endfor %}<span class="mono muted">{{ e.id }}</span></div>
+<ul class="bullets">{% for b in e.bullets %}<li>{{ b.text }} <span class="chip source">{{ b.source_id }}</span></li>{% endfor %}</ul>
+<div class="stack" style="gap:4px">{% for l in e.links %}<a href="{{ l }}">{{ l }}</a>{% endfor %}</div>
+<p class="muted">Used in drafts: {% for u in e.used %}<a href="/queue#q-{{ u[0] }}">{{ u[1] }}</a>; {% else %}none yet{% endfor %}</p>
+{% if e.status != 'retired' %}<footer class="row">
+{% if e.status == 'pending' %}<form class="inline" method="post" action="/explainers/{{ e.id }}/approve">{{ ui.csrf_field(csrf) }}<button class="primary">Approve for replies (writes nothing to Google)</button></form>{% endif %}
+<form class="inline" method="post" action="/explainers/{{ e.id }}/retire">{{ ui.csrf_field(csrf) }}<button class="danger">{{ ui.icon('archive') }}Retire</button></form>
+</footer>{% endif %}
+</article>{% else %}{{ ui.empty('No explainers yet.') }}{% endfor %}
+{% endblock %}

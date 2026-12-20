@@ -1,0 +1,19 @@
+{% set active = "sources" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+{{ ui.header('Sources', 'Every claim, with the source or review behind it.') }}
+{% if stale %}{{ ui.banner('The index is ' ~ ('of unknown age' if age is none else ('%.0f'|format(age)) ~ ' hours old') ~ ' (warning after ' ~ stale_hours ~ ' hours).', 'warning') }}{% endif %}
+<div class="tiles">
+{% for label, value in [('Index built', meta.get('built_at', 'unknown')), ('Latest fetch', meta.get('latest_fetch', 'unknown')), ('Sources in latest refresh', report.get('sources', '?')), ('Chunks in latest refresh', report.get('chunks', '?'))] %}
+<div class="card" style="gap:4px"><span class="muted">{{ label }}</span><span class="value">{{ value }}</span></div>{% endfor %}
+</div>
+{% if refresh %}{{ ui.banner('Latest index reload: ' ~ refresh[1] ~ ' at ' ~ refresh[0] ~ ('. ' ~ refresh[2] if refresh[2] else ''), 'warning' if refresh[1] in ('rejected', 'failed') else 'info') }}{% endif %}
+<form class="card" method="get" action="/sources"><div class="row" style="align-items:flex-end">
+<label>Claims from <select name="owner"><option value="">all</option>
+{% for o in ['draft','pulse','explainer'] %}<option {% if o == owner %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+<label class="grow">Source id <input name="source_id" value="{{ source_id }}"></label> <button class="primary">Filter</button></div></form>
+{% if total > claims|length %}{{ ui.banner('Showing the newest ' ~ claims|length ~ ' of ' ~ total ~ ' claims. Filter to see older ones.', 'warning') }}{% endif %}
+<div class="table-wrap"><table><thead><tr><th>From</th><th>Claim</th><th>Source or review</th><th>Evidence</th><th>Last checked</th></tr></thead><tbody>
+{% for c in claims %}<tr><td><span class="chip">{{ c.owner }}</span></td><td>{{ c.text }}</td>
+<td class="mono">{% if c.url %}<a href="{{ c.url }}">{{ c.source_id }}</a>{% elif c.review_id %}review {{ c.review_id }}{% else %}{{ c.source_id or '' }}{% endif %}</td>
+<td class="mono">{{ c.evidence }}</td><td class="mono">{{ c.checked }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No claims match.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

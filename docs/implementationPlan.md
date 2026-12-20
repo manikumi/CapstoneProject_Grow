@@ -1,6 +1,6 @@
 # Implementation Plan: Groww Support and Product Feedback Loop
 
-Build plan for the system defined in [problemStatement.md](problemStatement.md) (what), [architecture.md](architecture.md) (how) and [chunking-embedding-architecture.md](chunking-embedding-architecture.md) (indexing). Where this plan and those documents differ, see [section 12](#12-gaps-this-plan-fills).
+Build plan for the system defined in [problemStatement.md](problemStatement.md) (what), [architecture.md](architecture.md) (how) and [chunking-embedding-architecture.md](chunking-embedding-architecture.md) (indexing). Deployment commands are in [deployment-plan.md](deployment-plan.md). Where this plan and those documents differ, see [section 12](#12-gaps-this-plan-fills).
 
 ## 1. Where things stand
 
@@ -11,19 +11,23 @@ Build plan for the system defined in [problemStatement.md](problemStatement.md) 
 | Official documents | 19 fetched |
 | Help articles | 352 of 415 fetched; 63 failed and not yet investigated |
 | Scheme pages | 1,138 of 1,777 fetched; the run stopped before finishing |
-| Application, indexing, workflow, tests | Not started |
+| Application, indexing, workflow, tests | Written; the unit tests pass with fake models |
+| Model providers | Ollama (orchestrator, RAG agent, weekly steps) and Groq (reviewer) both answer live |
 | GitHub repository | [manikumi/CapstoneProject_Grow](https://github.com/manikumi/CapstoneProject_Grow): empty and **public** (stays public); this folder is not yet linked to it |
 | MCP server for Gmail and Google Docs | Deployed version has no authentication or draft tool; both are written and tested locally, not yet deployed |
+| Deployment (Railway backend, Vercel public address) | Deployment files, index reload route, workflow steps 7 and 8, backup command and README written; image not built, nothing deployed, so 7.11 is not done |
 
 ## 2. Needed from the project owner
 
 | Input | Needed by | If missing |
 |---|---|---|
-| Anthropic API access (`ant auth login` or `ANTHROPIC_API_KEY`) | Phase 3 | Only phases 0 to 2 can be completed |
+| `OLLAMA_API_KEY` (with usage credits or a subscription) and `GROQ_API_KEY` | Phase 3 | No real answers or weekly pulse; tests still run |
 | Choice for Actions minutes: paid, self-hosted runner, or less frequent scheme refresh | Phase 1 | Enable only manual runs |
 | Deploy the updated MCP server: set `MCP_AUTH_TOKEN`, sign in to Google again, push | Now | Pause the service in Railway |
 | Target Google Doc ID and email recipients | Phase 5 | Build against a fake MCP server |
-| Hosting service | Phase 7 | Demonstrate locally only |
+| Railway account (Hobby or higher) and Vercel account | Phase 7 | Demonstrate locally only |
+| Decision on Groww's permission to publish its content | Phase 7, before deploying | Demonstrate locally only |
+| Staff password, session secret, workflow token and investor access code for the deployed service | Phase 7 | Do not deploy |
 | Investor access code for the chatbot | Phase 5 | Use a temporary code |
 
 ## 3. Phase overview
@@ -58,7 +62,7 @@ Phases 1 and 2 can run in parallel. A phase is finished only when its exit check
 |---|---|---|
 | 0.1 | `git init`, extend `.gitignore` (`*.db`, `.venv/`, `data/reviews/`), keep the GitHub repository **public**, then push (only code, docs and source lists; no scraped content, index files or secrets) | `.gitignore` |
 | 0.2 | Create a Python 3.12 environment: `py -3.12 -m venv .venv` | |
-| 0.3 | Pin dependencies: `fastapi`, `uvicorn`, `jinja2`, `pydantic`, `anthropic`, `mcp`, `fastembed`, `numpy`, `rapidfuzz`, `pytest`, `httpx` | `requirements.txt` |
+| 0.3 | Pin dependencies: `fastapi`, `uvicorn`, `jinja2`, `pydantic`, `mcp`, `fastembed`, `numpy`, `rapidfuzz`, `pytest`, `httpx` | `requirements.txt` |
 | 0.4 | Create the folder layout from architecture section 16 | `app/`, `evals/`, `tests/` |
 | 0.5 | Settings from environment variables; sample file | `app/config.py`, `.env.example` |
 | 0.6 | Run tests on every push | `.github/workflows/tests.yml` |
@@ -131,11 +135,11 @@ The calls to the application (workflow steps 7 and 8) are added in phase 7.
 | ID | Task | Files |
 |---|---|---|
 | 3.1 | `app.db` tables for conversations, questions, drafts and claims | `app/db/app_schema.sql` |
-| 3.2 | Claude client: effort per role, structured outputs, `stop_reason` handling, fallback (architecture section 13) | `app/agents/llm.py` |
+| 3.2 | Ollama and Groq clients chosen by role: effort per role, structured outputs, `stop_reason` handling, retries (architecture section 13) | `app/agents/llm.py` |
 | 3.3 | Read-only tools: `resolve_scheme`, `get_scheme_facts`, `search_help`, `search_documents`, `find_explainer` (returns nothing until phase 6) | `app/agents/tools.py` |
-| 3.4 | Orchestrator with intent, mentions, fields, route and routing note; takes the last scheme discussed for follow-up questions | `app/agents/orchestrator.py` |
-| 3.5 | RAG agent: tool loop, 5-call limit, timeout, structured draft; asks which scheme when ambiguous; cites the SEBI ELSS guide for the general lock-in rule | `app/agents/rag.py` |
-| 3.6 | Reviewer: code checks, then a separate model check | `app/agents/reviewer.py` |
+| 3.4 | Orchestrator (on Ollama) with intent, mentions, fields, route and routing note; takes the last scheme discussed for follow-up questions | `app/agents/orchestrator.py` |
+| 3.5 | RAG agent (on Ollama): tool loop, 5-call limit, timeout, structured draft; asks which scheme when ambiguous; cites the SEBI ELSS guide for the general lock-in rule | `app/agents/rag.py` |
+| 3.6 | Reviewer: code checks, then a separate model check on Groq | `app/agents/reviewer.py` |
 | 3.7 | Coordinator: gates, handoffs, one revision, saved state, draft states | `app/agents/coordinator.py` |
 | 3.8 | Render reply: sentences, one URL from `source_id`, "Last updated from sources: <date>" | `app/agents/render.py` |
 | 3.9 | Command-line entry to ask one question | `app/cli.py` |
@@ -221,16 +225,35 @@ Build in this order: tools, then the RAG agent for scheme facts only, then revie
 
 ### Phase 7: Evaluate and deploy
 
+The backend (pages and API) runs on Railway, and Vercel is the public address that passes every request to it (architecture section 14). Commands are in [deployment-plan.md](deployment-plan.md). Do the tasks in order.
+
+**7A. Prepare**
+
 | ID | Task | Files |
 |---|---|---|
 | 7.1 | Evaluation runner producing one report | `evals/run.py` |
-| 7.2 | Docker image with the embedding model included | `Dockerfile` |
-| 7.3 | Deploy one instance with a persistent disk and secrets; release assets of a public repository need no token to download | |
-| 7.4 | Index download and reload route, with checks before switching; record each result in `refresh_runs` | `app/db/index_loader.py` |
-| 7.5 | Workflow steps 7 and 8 with a token that can only reload and start the weekly run; the weekly run still starts on old data if the refresh fails | `.github/workflows/daily-refresh.yml` |
-| 7.6 | Backup of `app.db` | |
-| 7.7 | README: setup, run, refresh, rollback, demo script | `README.md` |
-| 7.8 | Run all suites against the deployed service | |
+| 7.2 | Decide on publishing Groww content; commit and push the application with no secrets; `pytest -m "not real_model"` and the `tests` workflow pass; the deployed MCP server rejects calls without the token | |
+| 7.3 | Image with Python 3.12 and the embedding model, run as one process | `Dockerfile`, `.dockerignore` |
+
+**7B. Deploy**
+
+| ID | Task | Files |
+|---|---|---|
+| 7.4 | Railway: volume at `/data`, variables, upload `knowledge.db` (using a temporary `sleep infinity` start command), then healthcheck `/login`, one replica and a public domain | |
+| 7.5 | Vercel: rewrite every path to the Railway domain with rewrite caching off; root directory `deploy/vercel`, no build | `deploy/vercel/vercel.json` |
+| 7.6 | Run the deployment checklist on the Vercel address: login and `Secure` cookie, five staff views, chat, approval, one real Doc entry or Gmail draft, data kept after a redeploy, client addresses in the request log | |
+
+**7C. Automate and operate**
+
+| ID | Task | Files |
+|---|---|---|
+| 7.7 | Index download and reload route, with checks before switching; record each result in `refresh_runs` | `app/db/index_loader.py` |
+| 7.8 | Workflow steps 7 and 8 with a token that can only reload and start the weekly run; the weekly run still starts on old data if the refresh fails | `.github/workflows/daily-refresh.yml` |
+| 7.9 | Backup of `app.db` | |
+| 7.10 | README: setup, run, refresh, rollback, demo script | `README.md` |
+| 7.11 | Run all suites against the deployed service | |
+
+Until 7.7 and 7.8 are done, refresh the index by hand: build and check it locally, upload it to the volume and restart the service. The publish step stays off until the release-asset risk in section 8 is resolved, and 7.7 depends on that.
 
 **Exit:** all suites in section 6 pass on the deployed service, and a scheduled run updates it without manual work.
 
@@ -265,15 +288,17 @@ Build in this order: tools, then the RAG agent for scheme facts only, then revie
 | Five staff views | 5.6 to 5.10 | Manual walkthrough |
 | Investor chatbot | 5.12 to 5.18 | Chat |
 | Link between the loops | 6.1 to 6.6 | Demonstrations |
-| Runs on a schedule | 1.16, 1.18, 7.5 | Run history |
-| Deployed | 7.2, 7.3 | Live service |
+| Runs on a schedule | 1.16, 1.18, 7.8 | Run history |
+| Deployed | 7.3 to 7.6 | Live service |
 
 ## 8. Risks to watch while building
 
 | Risk | Check at | Fallback |
 |---|---|---|
 | Groww blocks the GitHub runner | 1.17 | Self-hosted runner |
-| Groww terms forbid public use of its content | Before 7.3 | Keep login-only; ask permission; move to AMFI documents |
+| Groww terms forbid public use of its content | Before 7.4 | Do not deploy publicly; ask permission; move to AMFI documents |
+| Proxied requests end after 120 seconds | 7.6 | Accept; the reply appears after a reload |
+| Attempt limits shared or bypassed behind two proxies | 7.6 | Check the request log; use a long password and access code |
 | Public repository exposes scraped content through release assets | Before 1.16 | Publish `knowledge.db` outside the public repository (private storage), or confirm Groww terms allow it |
 | Retrieval below target | 1.15 | Adjust chunking; try a larger or hosted embedding model |
 | Play Store collection not allowed | 4.1 | Supply the CSV by hand |

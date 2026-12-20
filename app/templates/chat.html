@@ -1,0 +1,66 @@
+{% import "components.html" as ui %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutual fund facts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>{% include "styles.css" %}</style></head><body><main class="chat">
+<header class="page-head"><h1>Mutual fund facts</h1></header>
+<div class="banner">{{ ui.icon('info') }}<p>{{ notice }}</p></div>
+{% if not enabled %}<p class="empty-state">The chat is not available yet.</p>{% else %}
+<div id="gate" class="card" {% if logged_in %}hidden{% endif %}><label>Access code <input id="code" type="password"></label> <button id="enter" class="primary">Enter</button><p id="gerr" class="error-text" role="alert"></p></div>
+<div id="chat" {% if not logged_in %}hidden{% endif %}>
+<div id="log" aria-live="polite"></div>
+<div class="composer"><p id="busy" class="muted" role="status"></p><p id="err" class="error-text" role="alert"></p>
+<div class="line"><input id="text" type="text" maxlength="500" placeholder="Ask a question about a scheme or the app" aria-label="Your question"><button id="send" class="primary">Send</button></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function addText(parent, text){ // text only; links are made from plain https:// tokens
+  text.split(/(https?:\/\/\S+)/).forEach(part => {
+    if (/^https?:\/\//.test(part)) { const a = document.createElement('a'); a.href = part; a.textContent = part; a.target = '_blank'; a.rel = 'noopener'; parent.appendChild(a); }
+    else parent.appendChild(document.createTextNode(part)); });
+}
+let timer = null, shown = '', sending = false;
+function draw(messages){
+  clearTimeout(timer);
+  if (messages.some(m => m.state === 'waiting')) timer = setTimeout(load, 5000);
+  const next = JSON.stringify(messages);
+  if (next === shown) return;               // leave the page alone while nothing has changed
+  shown = next;
+  const log = $('log'); log.textContent = '';
+  messages.forEach(m => { const q = document.createElement('div'); q.className = 'bubble me'; q.textContent = m.question; log.appendChild(q);
+    const a = document.createElement('div'); a.className = 'bubble bot';
+    if (m.state === 'waiting') { a.classList.add('waiting'); const label = document.createElement('strong'); label.textContent = 'Waiting for a staff member'; a.appendChild(label); }
+    addText(a, m.reply); log.appendChild(a); });
+  if (log.lastChild) log.lastChild.scrollIntoView({block: 'nearest'});
+}
+function ended(){ clearTimeout(timer); shown = ''; $('log').textContent = ''; $('chat').hidden = true; $('gate').hidden = false;
+  $('gerr').textContent = 'Your chat session has ended. Enter the access code to start again.'; }
+async function load(){
+  let r, data;
+  try { r = await fetch('/chat/messages'); if (r.status === 401) return ended(); if (r.ok) data = await r.json(); } catch (e) {}
+  if (data) draw(data.messages);
+  else { clearTimeout(timer); timer = setTimeout(load, 15000); }   // try again after a failed check
+}
+async function post(url, body){ // {status, data}; status 0 means the server could not be reached
+  try { const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    return {status: r.status, data: await r.json().catch(() => ({}))}; }
+  catch (e) { return {status: 0, data: {}}; }
+}
+const FAILED = 'Something went wrong. Please try again.';
+async function enter(){ $('gerr').textContent = '';
+  const r = await post('/chat/access', {code: $('code').value});
+  if (r.status === 200) { $('code').value = ''; $('gate').hidden = true; $('chat').hidden = false; load(); }
+  else $('gerr').textContent = r.data.error || FAILED; }
+async function send(){ const text = $('text').value; if (sending || !text.trim()) return;
+  sending = true; $('send').disabled = true; $('err').textContent = ''; $('busy').textContent = 'Checking official sources\u2026';
+  const r = await post('/chat/messages', {text});
+  sending = false; $('send').disabled = false; $('busy').textContent = '';
+  if (r.status === 200) { $('text').value = ''; draw(r.data.messages); }
+  else if (r.status === 401) ended();
+  else $('err').textContent = r.data.error || FAILED; }
+$('enter').onclick = enter;
+$('send').onclick = send;
+$('code').onkeydown = e => { if (e.key === 'Enter') enter(); };
+$('text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
+{% if logged_in %}load();{% endif %}
+</script>{% endif %}</main></body></html>

@@ -1,0 +1,34 @@
+{% set active = "queue" %}{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}
+{{ ui.header('Question queue', 'Check each suggested reply against its source before approving it.') }}
+{% if message %}{{ ui.banner(message, 'error') }}{% endif %}
+<form class="card" method="post" action="/questions">{{ ui.csrf_field(csrf) }}
+<div class="row"><label class="grow">Add a question <input name="text" maxlength="500" placeholder="Up to 500 characters" required></label>
+<button class="primary" style="align-self:flex-end">Add</button></div></form>
+
+<section class="stack"><h2>Waiting ({{ waiting|length }}), oldest first</h2>
+{% for r in waiting %}<article class="card{% if errors.get(r.draft_id) %} attention{% endif %}" id="q-{{ r.question_id }}">
+<div class="row between">
+<div class="row">{% if r.from_chat %}<span class="chip">from the chat</span>{% endif %}<span class="mono muted">{{ r.received_at }}</span></div>
+<div class="row">{{ ui.badge(r.status) }}{% for f in r.flags %}<span class="chip warning">{{ ui.icon('flag') }}Flagged: {{ f }}</span>{% endfor %}</div>
+</div>
+<h3>{{ r.text_in }}</h3>
+{% if r.note %}<p class="muted">Routing note: {{ r.note }}</p>{% endif %}
+{% if r.reply %}<pre>{{ r.reply }}</pre>{% else %}<p class="well empty">No suggested answer: a person should write one.</p>{% endif %}
+{% if errors.get(r.draft_id) %}<div class="banner error" role="alert">{{ ui.icon('warning') }}<div><b>The edit was not saved:</b><ul>{% for p in errors[r.draft_id] %}<li>{{ p }}</li>{% endfor %}</ul></div></div>{% endif %}
+<footer class="row">
+<form class="inline" method="post" action="/drafts/{{ r.draft_id }}/approve">{{ ui.csrf_field(csrf) }}<button class="primary" {% if r.kind != 'answer' %}disabled{% endif %}>{{ ui.icon('check') }}Approve</button></form>
+<form class="inline" method="post" action="/drafts/{{ r.draft_id }}/reject">{{ ui.csrf_field(csrf) }}<button class="danger">{{ ui.icon('cross') }}Reject</button></form>
+{% if r.kind != 'answer' %}<span class="muted">Save a reply with a source before approving.</span>{% endif %}
+</footer>
+<details {% if errors.get(r.draft_id) %}open{% endif %}><summary>Edit</summary>
+<form class="panel" method="post" action="/drafts/{{ r.draft_id }}/edit">{{ ui.csrf_field(csrf) }}
+<label style="align-self:stretch">Reply (up to 3 sentences, no link: it is added from the source)<textarea name="body" rows="3"></textarea></label>
+<label>Source id <input name="source_id" value="{{ r.source_id or '' }}"></label>
+<button class="primary">Save edit</button></form></details>
+</article>{% else %}{{ ui.empty('Nothing is waiting.') }}{% endfor %}</section>
+
+<section class="stack"><h2>Handled</h2>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Status</th><th>Kind</th><th>Flags</th></tr></thead><tbody>
+{% for r in handled %}<tr><td>{{ r.text_in }}</td><td>{{ ui.badge(r.status) }}</td><td class="mono">{{ r.kind }}</td><td>{{ r.flags|join(", ") }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">Nothing has been handled yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

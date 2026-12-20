@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+data
+tests
+evals
+stitch_mutual_fund_ops_console
+**/__pycache__
+.pytest_cache

@@ -20,7 +20,11 @@ def _load_dotenv(path: Path) -> None:
 
 @dataclass(frozen=True)
 class Settings:
-    anthropic_api_key: str = ""
+    ollama_api_key: str = ""
+    ollama_base_url: str = "https://ollama.com"
+    ollama_model: str = "gpt-oss:120b-cloud"
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
     mcp_server_url: str = ""
     mcp_auth_token: str = ""
     google_doc_id: str = ""
@@ -28,6 +32,9 @@ class Settings:
     investor_access_code: str = ""
     staff_password: str = ""
     session_secret: str = ""
+    workflow_token: str = ""
+    index_source: str = ""
+    index_token: str = ""
     data_dir: Path = ROOT / "data"
     knowledge_db: Path = ROOT / "data" / "processed" / "knowledge.db"
     app_db: Path = ROOT / "data" / "app.db"
@@ -47,7 +54,11 @@ def load_settings(dotenv: bool = True) -> Settings:
     env = os.environ.get
     data_dir = _path("DATA_DIR", ROOT / "data")
     return Settings(
-        anthropic_api_key=env("ANTHROPIC_API_KEY", ""),
+        ollama_api_key=env("OLLAMA_API_KEY", ""),
+        ollama_base_url=env("OLLAMA_BASE_URL") or "https://ollama.com",
+        ollama_model=env("OLLAMA_MODEL") or "gpt-oss:120b-cloud",
+        groq_api_key=env("GROQ_API_KEY", ""),
+        groq_model=env("GROQ_MODEL") or "openai/gpt-oss-120b",
         mcp_server_url=env("MCP_SERVER_URL", ""),
         mcp_auth_token=env("MCP_AUTH_TOKEN", ""),
         google_doc_id=env("GOOGLE_DOC_ID", ""),
@@ -55,6 +66,9 @@ def load_settings(dotenv: bool = True) -> Settings:
         investor_access_code=env("INVESTOR_ACCESS_CODE", ""),
         staff_password=env("STAFF_PASSWORD", ""),
         session_secret=env("SESSION_SECRET", ""),
+        workflow_token=env("WORKFLOW_TOKEN", ""),
+        index_source=env("INDEX_SOURCE", ""),
+        index_token=env("INDEX_TOKEN", ""),
         data_dir=data_dir,
         knowledge_db=_path("KNOWLEDGE_DB", data_dir / "processed" / "knowledge.db"),
         app_db=_path("APP_DB", data_dir / "app.db"),

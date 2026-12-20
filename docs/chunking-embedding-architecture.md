@@ -207,3 +207,20 @@ evals/
 ```
 
 The workflow runs `python -m app.indexing.build` after the scrape.
+
+## 12. Results of the first build (2026-12-15)
+
+Built from the 2026-12-14 scrape: 2,124 sources, 758 chunks (largest 439 tokens), 1,737 schemes with 15,603 aliases. A second build with unchanged input embedded 0 chunks and took 12 seconds (the first took about 3 minutes).
+
+Retrieval set ([evals/retrieval_set.jsonl](../evals/retrieval_set.jsonl)): 59 answerable questions (paraphrases of help articles, official documents, two scheme-specific KIM and SID questions, and short exact-term queries) and 12 off-topic questions.
+
+| Method | Correct source in top 5 |
+|---|---|
+| Vector only | 58 of 59 |
+| Hybrid, keyword weight 0.25 | 56 of 59 |
+| Hybrid, equal weights | 55 of 59 |
+| Keyword only | fewer than hybrid |
+
+Vector only did best, so `KEYWORD_WEIGHT` is 0 in `app/agents/retrieval.py`; the keyword index is still built.
+
+Not-covered threshold: best cosine similarity of 0.71. It rejects all 12 off-topic questions and covers 56 of 59 answerable ones. The three that fall below are very short queries (for example "exit load"). The off-topic set is small and its highest score (0.706) is close to the threshold, so re-check the threshold when the question set grows.

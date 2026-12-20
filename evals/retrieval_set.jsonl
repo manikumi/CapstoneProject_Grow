@@ -1,0 +1,71 @@
+{"question": "how does a step up sip work", "expected_sources": ["help:mutual-funds/discoverable/what-is-step-up-sip-57"]}
+{"question": "can I redeem my units on a Sunday or a bank holiday", "expected_sources": ["help:mutual-funds/discoverable/can-i-withdraw-redeem-on-weekends-and-holidays"]}
+{"question": "I bought into a new fund offer, when will it show in my dashboard", "expected_sources": ["help:mutual-funds/discoverable/i-have-invested-in-an-nfo-when-will-i-be-able-to-see-on-groww"]}
+{"question": "OTP is not coming for my mutual fund request", "expected_sources": ["help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-import-funds-request--71", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-sip-order--98", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-cart-bulk-order--82", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-one-time-order--56", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-step-up-request--95", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-edit-sip-request--49", "help:mutual-funds/discoverable/i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-upgrade-autopay-request--45"]}
+{"question": "money was cut for my SIP but the order is not showing", "expected_sources": ["help:mutual-funds/mf-sip/sip-installment-was-deducted-but-the-order-is-not-reflected-on-the-dashboard", "help:mutual-funds/discoverable/sip-installment-was-deducted-but-order-is-not-reflected-on-the-dashboard-2"]}
+{"question": "how do I set up autopay for my sip using otp", "expected_sources": ["help:mutual-funds/mf-autopay/how-to-add-autopay-using-otp-for-my-sips-1"]}
+{"question": "the NAV shown in my portfolio is old", "expected_sources": ["help:mutual-funds/mf-dashboard/my-mutual-funds-nav-is-not-updated"]}
+{"question": "how to invest a one time amount in a fund", "expected_sources": ["help:mutual-funds/mf-others/how-to-start-lumpsum--one-time--on-groww--40"]}
+{"question": "what does NFO stand for in mutual funds", "expected_sources": ["help:mutual-funds/mf-others/what-is-nfo-1"]}
+{"question": "I missed my sip date, can I pay the instalment later", "expected_sources": ["help:mutual-funds/mf-sip/how-do-i-pay-for-a-missed-installment-3"]}
+{"question": "how do I stop my monthly SIP", "expected_sources": ["help:mutual-funds/mf-sip/how-to-cancel-my-sip"]}
+{"question": "import the funds I hold outside Groww to see them here", "expected_sources": ["help:mutual-funds/mf-track-and-switch/how-to-i-track-my-external-funds-on-groww--37"]}
+{"question": "I never get the CAMS statement email", "expected_sources": ["help:mutual-funds/mf-track-and-switch/why-am-i-not-receiving-emails-from-cams-karvy--95"]}
+{"question": "do I have to pay anything when I redeem", "expected_sources": ["help:mutual-funds/order/are-there-any-charges-for-withdrawing-redeeming"]}
+{"question": "where can I see all my active SIPs", "expected_sources": ["help:mutual-funds/order/how-do-i-check-my-sips--44"]}
+{"question": "how many days until redemption money reaches my bank", "expected_sources": ["help:mutual-funds/order/how-long-will-it-take-to-get-the-amount-credited-to-my-bank-account"]}
+{"question": "steps to sell my mutual fund units", "expected_sources": ["help:mutual-funds/order/how-to-withdraw-redeem-4"]}
+{"question": "I received less money than I redeemed", "expected_sources": ["help:mutual-funds/order/i-got-less-money-than-i-withdrew-redeemed--73"]}
+{"question": "meaning of exit load", "expected_sources": ["help:mutual-funds/order/what-is-exit-load--71"]}
+{"question": "why did my monthly sip instalment fail", "expected_sources": ["help:mutual-funds/order/why-did-my-installment-fail--25"]}
+{"question": "my switch order was rejected, why", "expected_sources": ["help:mutual-funds/order/why-did-my-switch-order-fail--69"]}
+{"question": "what fees apply to mutual fund investments on groww", "expected_sources": ["help:mutual-funds/searchable/what-are-the-charges-for-mutual-fund-investments--93"]}
+{"question": "how can I move from a regular plan to a direct plan", "expected_sources": ["help:mutual-funds/switch-to-direct/how-can-i-switch-from-regular-fund-to-direct-fund-on-groww--30"]}
+{"question": "update my email id on the account", "expected_sources": ["help:my-account/ma-account-details/how-to-change-email-address--60"]}
+{"question": "I changed my phone number, how do I update it", "expected_sources": ["help:my-account/searchable/how-to-change-mobile-number-2"]}
+{"question": "is there a fee for KYC", "expected_sources": ["help:my-account/ma-kyc/do-you-charge-for-processing-kyc"]}
+{"question": "check whether my PAN and Aadhaar are linked", "expected_sources": ["help:my-account/ma-others/how-do-i-check-if-my-pan-is-linked-to-my-aadhaar--29"]}
+{"question": "where do I get the profit and loss report for filing tax", "expected_sources": ["help:my-account/ma-others/where-can-i-get-the-profit-loss-statement-for-tax", "S12", "S20"]}
+{"question": "take money out of my Groww balance to my bank", "expected_sources": ["help:my-account/payments/how-do-i-withdraw-money-from-my-groww-account-2"]}
+{"question": "does groww give personal investment advice", "expected_sources": ["help:my-account/searchable/does-groww-do-advisory-for-stocks-or-mf--67"]}
+{"question": "how do I pause an autopay", "expected_sources": ["help:payments/discoverable/how-can-i-pause-an-autopay---14"]}
+{"question": "change the bank account used for autopay", "expected_sources": ["help:payments/discoverable/how-to-change-my-bank-account-for-autopay--24"]}
+{"question": "add money to my groww balance", "expected_sources": ["help:payments/deposit/how-do-i-add-transfer-money-to-groww-balance--13"]}
+{"question": "money deducted from bank but deposit is still pending", "expected_sources": ["help:payments/payments/money-deducted-but-deposit-pending-when-i-paid-via-net-banking-51", "help:payments/payments/money-deducted-but-deposit-pending---96"]}
+{"question": "maximum amount I can add to my account", "expected_sources": ["help:payments/payments/is-there-a-limit-on-the-amount-of-funds-i-can-add-transfer-to-my-groww-account--65"]}
+{"question": "what does the mandate limit on autopay mean", "expected_sources": ["help:my-account/ma-bank-accounts/what-does-autopay-mandate-limit-mean--49"]}
+{"question": "download my ledger report", "expected_sources": ["help:payments/groww-balance/1--where-can-i-download-my-ledger-report--57"]}
+{"question": "how safe is my personal data with groww", "expected_sources": ["help:my-account/discoverable/how-does-groww-keep-my-data-safe"]}
+{"question": "what is aadhaar esign and is it safe", "expected_sources": ["help:onboarding/discoverable/what-is-aadhaar-esign--is-it-safe--55"]}
+{"question": "I can't log in to my groww account", "expected_sources": ["help:my-account/ma-others/i-am-unable-to-login-to-groww"]}
+{"question": "what is the lock-in period of an ELSS fund", "expected_sources": ["S01"]}
+{"question": "how do I file a complaint about a mutual fund on SCORES", "expected_sources": ["S04"]}
+{"question": "how can I download my consolidated account statement", "expected_sources": ["S11", "S14", "S16"]}
+{"question": "which documents describe a scheme, such as the KIM and SID", "expected_sources": ["S08"]}
+{"question": "how do I get a capital gains statement from the registrar", "expected_sources": ["S12", "S15"]}
+{"question": "where can I see the total expense ratio of schemes", "expected_sources": ["S10"]}
+{"question": "what is NAV and how often is it declared", "expected_sources": ["S02", "S03", "S05"]}
+{"question": "what are the different types of mutual fund schemes", "expected_sources": ["S02", "S03", "S05"]}
+{"question": "when can I withdraw my mutual fund investment", "expected_sources": ["S07", "S02"]}
+{"question": "what is the exit load of this fund", "scheme_isin": "INF179K01YV8", "expected_sources": ["S23"]}
+{"question": "what is the minimum amount for application in this scheme", "scheme_isin": "INF179KC1BG0", "expected_sources": ["S24"]}
+{"question": "what is the weather in Mumbai today", "expected_sources": []}
+{"question": "who won the last cricket world cup", "expected_sources": []}
+{"question": "how do I apply for a credit card", "expected_sources": []}
+{"question": "what is the share price of Tata Motors right now", "expected_sources": []}
+{"question": "explain how quantum computers work", "expected_sources": []}
+{"question": "how do I file my GST return", "expected_sources": []}
+{"question": "give me a recipe for biryani", "expected_sources": []}
+{"question": "how to reset my netflix password", "expected_sources": []}
+{"question": "what is the capital of France", "expected_sources": []}
+{"question": "how do I set up a bitcoin wallet", "expected_sources": []}
+{"question": "best restaurants near me", "expected_sources": []}
+{"question": "how to book a flight ticket to Delhi", "expected_sources": []}
+{"question": "ELSS lock-in", "expected_sources": ["S01"]}
+{"question": "CAS statement", "expected_sources": ["S11", "S14", "S16"]}
+{"question": "KIM and SID", "expected_sources": ["S08"]}
+{"question": "SCORES complaint", "expected_sources": ["S04"]}
+{"question": "TER of schemes", "expected_sources": ["S10"]}
+{"question": "exit load", "expected_sources": ["help:mutual-funds/order/what-is-exit-load--71"]}
+{"question": "NFO", "expected_sources": ["help:mutual-funds/mf-others/what-is-nfo-1"]}
+{"question": "step-up SIP", "expected_sources": ["help:mutual-funds/discoverable/what-is-step-up-sip-57"]}
