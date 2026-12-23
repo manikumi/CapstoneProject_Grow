@@ -131,7 +131,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
 
    The remote path is relative to the volume, so it appears to the app as `/data/processed/knowledge.db`.
-7. Remove the custom start command, set **Healthcheck path** to `/login`, keep **replicas at 1**, and redeploy.
+7. Remove the custom start command, set **Healthcheck path** to `/health`, keep **replicas at 1**, and redeploy.
 8. Under **Networking**, generate a public domain.
 9. Open `https://<railway-domain>/login` and check that the styled login page loads.
 

@@ -583,7 +583,7 @@ flowchart LR
 - One Docker image (`Dockerfile`): Python 3.12, the app and the embedding model, so a restart downloads nothing.
 - **One replica, one process.** Rate limits are held in memory and the databases are SQLite.
 - A persistent volume mounted at `/data` (`DATA_DIR=/data`). `knowledge.db` is uploaded before the first start; `app.db` is created empty.
-- Healthcheck path `/login`.
+- Healthcheck path `/health`.
 - `FORWARDED_ALLOW_IPS=*`, so uvicorn trusts the proxy headers and marks cookies `Secure`.
 - Secrets are Railway variables; `.env` locally, never committed.
 

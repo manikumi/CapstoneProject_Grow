@@ -88,9 +88,15 @@ def create_app(deps: Deps) -> FastAPI:
     async def _queue_error(request: Request, exc: queue_ops.QueueError):
         return JSONResponse({"error": str(exc)}, status_code=409)
 
-    @app.get("/login")
-    def old_login():
-        return back("/")                                   # the old staff login page: nothing to log in to now
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/login", response_class=HTMLResponse)
+    def old_login(request: Request):
+        # There is no login any more. The path stays and answers 200 with the home page, because the Railway
+        # healthcheck was set to /login and a redirect would make every deployment fail.
+        return page("home.html", request.state.session, active="home")
 
     # ---- queue ------------------------------------------------------------
     def queue_rows(db: sqlite3.Connection, where: str, newest_first: bool = False) -> list[dict]:
