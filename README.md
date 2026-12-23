@@ -18,7 +18,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env      # then fill it in
 ```
 
-To run the application you need at least `OLLAMA_API_KEY`, `GROQ_API_KEY`, `STAFF_PASSWORD` and `INVESTOR_ACCESS_CODE`. Without `MCP_SERVER_URL`, nothing can be written to Google.
+To run the application you need at least `OLLAMA_API_KEY` and `GROQ_API_KEY`. There is no login: the chat and the staff console open directly. Without `MCP_SERVER_URL`, nothing can be written to Google.
 
 ### Build the index
 

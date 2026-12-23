@@ -26,7 +26,6 @@ from app.deps import Deps
 from app.main import create_app
 from app.weekly.run import WeeklyRun
 
-PASSWORD = "demo-password"
 TIMES = 5
 
 
@@ -36,9 +35,7 @@ class DemoFailed(Exception):
 
 def demonstrate(deps: Deps, csv_path: Path, script=lambda step: None, say=print) -> dict:
     """`script(step)` queues model replies before each step when the model is a fake."""
-    deps.settings = replace(deps.settings, staff_password=PASSWORD)
     web = TestClient(create_app(deps), follow_redirects=False)
-    web.post("/login", data={"password": PASSWORD})
     csrf = re.search(r'name="csrf" value="([^"]+)"', web.get("/queue").text).group(1)
 
     def query(sql: str, *args) -> list[tuple]:

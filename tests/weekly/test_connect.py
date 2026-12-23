@@ -119,7 +119,7 @@ class Loop:
     def __init__(self, index, tmp_path, csv_path):
         index.explainer_threshold = 0.3
         self.index = index
-        self.settings = Settings(staff_password="pw", session_secret="s" * 32, google_doc_id="DOC1",
+        self.settings = Settings(session_secret="s" * 32, google_doc_id="DOC1",
                                  email_recipients=["team@example.com"], data_dir=tmp_path,
                                  app_db=tmp_path / "app.db")
         self.model = FakeModel(full_script())

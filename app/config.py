@@ -29,8 +29,6 @@ class Settings:
     mcp_auth_token: str = ""
     google_doc_id: str = ""
     email_recipients: list[str] = field(default_factory=list)
-    investor_access_code: str = ""
-    staff_password: str = ""
     session_secret: str = ""
     workflow_token: str = ""
     index_source: str = ""
@@ -63,8 +61,6 @@ def load_settings(dotenv: bool = True) -> Settings:
         mcp_auth_token=env("MCP_AUTH_TOKEN", ""),
         google_doc_id=env("GOOGLE_DOC_ID", ""),
         email_recipients=[e.strip() for e in env("EMAIL_RECIPIENTS", "").split(",") if e.strip()],
-        investor_access_code=env("INVESTOR_ACCESS_CODE", ""),
-        staff_password=env("STAFF_PASSWORD", ""),
         session_secret=env("SESSION_SECRET", ""),
         workflow_token=env("WORKFLOW_TOKEN", ""),
         index_source=env("INDEX_SOURCE", ""),

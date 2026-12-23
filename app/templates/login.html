@@ -1,8 +1,0 @@
-{% extends "base.html" %}{% import "components.html" as ui %}{% block body %}<div class="card">
-<h1>Staff login</h1>
-{% if not enabled %}{{ ui.banner('No staff password is set (STAFF_PASSWORD), so nobody can log in.', 'warning') }}{% endif %}
-{% if error %}{{ ui.banner(error, 'error') }}{% endif %}
-<form class="stack" method="post" action="/login">
-<label>Password <input type="password" name="password" autocomplete="current-password" autofocus></label>
-<button class="primary">Log in</button></form>
-</div>{% endblock %}

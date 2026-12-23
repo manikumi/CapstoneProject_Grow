@@ -2,8 +2,9 @@
 
     uvicorn app.main:create_default_app --factory
 
-Staff views: queue, weekly pulse, sources, approvals, explainers. Every staff route needs the login cookie, and
-every POST also needs the CSRF token, except that the workflow's bearer token may reload the index and start the
+One interface: the investor chat at "/" and the staff views (queue, weekly pulse, sources, approvals, explainers)
+in the same shell. There is no login; every visitor gets a signed session cookie, and every staff POST needs its
+CSRF token, except that the workflow's bearer token may reload the index and start the
 weekly run.
 """
 import json
@@ -20,7 +21,7 @@ from app import queue_ops
 from app.actions import executor as executor_mod
 from app.actions import gate
 from app.agents.tools import Tools
-from app.auth import COOKIE, Auth, BadCsrf, NotLoggedIn
+from app.auth import COOKIE, SESSION_SECONDS, Auth, BadCsrf
 from app.chat.routes import make_router
 from app.db import index_loader
 from app.db.app_db import open_app_db
@@ -51,7 +52,7 @@ def create_app(deps: Deps) -> FastAPI:
     startup = open_app_db(deps.settings.app_db)                   # create the tables once
     explainer_mod.retire_stale(startup, deps.index)               # the index may have changed since last start
     startup.close()
-    auth = Auth(deps.settings.staff_password, deps.settings.session_secret, deps.settings.workflow_token)
+    auth = Auth(deps.settings.session_secret, deps.settings.workflow_token)
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
     app = FastAPI(title="Groww support and product feedback loop", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -62,11 +63,18 @@ def create_app(deps: Deps) -> FastAPI:
     def back(path: str) -> RedirectResponse:
         return RedirectResponse(path, status_code=303)
 
-    @app.exception_handler(NotLoggedIn)
-    async def _not_logged_in(request: Request, exc: NotLoggedIn):
-        if request.method in ("GET", "HEAD"):
-            return RedirectResponse("/login", status_code=303)
-        return JSONResponse({"error": "login required"}, status_code=401)
+    @app.middleware("http")
+    async def session_cookie(request: Request, call_next):
+        session = auth.read(request.cookies.get(COOKIE))
+        fresh = None
+        if session is None:
+            fresh, session = auth.issue()
+        request.state.session = session
+        response = await call_next(request)
+        if fresh:
+            response.set_cookie(COOKIE, fresh, httponly=True, samesite="lax", secure=request.url.scheme == "https",
+                                max_age=SESSION_SECONDS)
+        return response
 
     @app.exception_handler(BadCsrf)
     async def _bad_csrf(request: Request, exc: BadCsrf):
@@ -80,35 +88,9 @@ def create_app(deps: Deps) -> FastAPI:
     async def _queue_error(request: Request, exc: queue_ops.QueueError):
         return JSONResponse({"error": str(exc)}, status_code=409)
 
-    # ---- login ------------------------------------------------------------
-    @app.get("/login", response_class=HTMLResponse)
-    def login_page():
-        return page("login.html", None, error="", enabled=bool(deps.settings.staff_password))
-
-    @app.post("/login")
-    def login(request: Request, password: str = Form("")):
-        client = request.client.host if request.client else "?"
-        limited = auth.throttled(client)
-        if not auth.check_password(client, password):
-            return page("login.html", None, 429 if limited else 401,
-                        error="Wrong password, or too many attempts.", enabled=bool(deps.settings.staff_password))
-        value, _ = auth.issue()
-        response = back("/queue")
-        response.set_cookie(COOKIE, value, httponly=True, samesite="lax", secure=request.url.scheme == "https",
-                            max_age=8 * 3600)
-        return response
-
-    @app.post("/logout")
-    def logout(request: Request, csrf: str = Form("")):
-        auth.staff_post(request, csrf)
-        response = back("/login")
-        response.delete_cookie(COOKIE)
-        return response
-
-    @app.get("/")
-    def home(request: Request):
-        auth.staff(request)
-        return back("/queue")
+    @app.get("/login")
+    def old_login():
+        return back("/")                                   # the old staff login page: nothing to log in to now
 
     # ---- queue ------------------------------------------------------------
     def queue_rows(db: sqlite3.Connection, where: str, newest_first: bool = False) -> list[dict]:

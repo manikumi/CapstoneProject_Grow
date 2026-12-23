@@ -1,18 +1,19 @@
-"""Chat routes (tasks 5.13 to 5.16): GET /chat, POST /chat/access, POST /chat/messages, GET /chat/messages.
+"""Chat routes (tasks 5.13 to 5.16): GET / (the single interface), POST /chat/new, POST /chat/messages, GET /chat/messages.
+No access code: a conversation starts when the visitor first opens the page.
 
 They call the same coordinator as the staff queue. They can reach no staff action: they use a different cookie,
 read only through `visible_messages`, and import nothing from the staff views.
 """
-import hmac
+import json
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.chat import limits, sessions
-from app.chat.limits import ACCESS_ATTEMPTS, RateLimiter
+from app.chat.limits import RateLimiter
 from app.deps import Deps
 from app.guardrails import templates
 
@@ -20,6 +21,12 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 BUSY = "We are answering a lot of questions today. Please try again tomorrow."
 NOTICE = ("Facts only, no investment advice. Please don't share personal details such as PAN, Aadhaar, phone, "
           "account numbers, OTPs or email.")
+
+
+SUGGESTIONS = ["What is the expense ratio of HDFC Mid Cap Fund?",
+               "What is the exit load for a large cap fund?",
+               "How do I download my capital gains statement?",
+               "What is the minimum SIP amount for an ELSS fund?"]
 
 
 async def _json(request: Request):
@@ -33,46 +40,37 @@ def make_router(deps: Deps, limiter: RateLimiter | None = None) -> APIRouter:
     router = APIRouter()
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
     rate = limiter or RateLimiter()
-    access_rate = RateLimiter(ACCESS_ATTEMPTS)
-    code = deps.settings.investor_access_code
+
+    def start_conversation(db, response, request: Request) -> str:
+        sess = sessions.Sessions(db)
+        sess.purge_expired()
+        token, cid = sess.create()
+        response.set_cookie(sessions.COOKIE, token, max_age=sessions.EXPIRY_DAYS * 86400, httponly=True,
+                            samesite="lax", secure=request.url.scheme == "https")
+        return cid
 
     def open_conversation(db, request: Request) -> str | None:
         return sessions.Sessions(db).lookup(request.cookies.get(sessions.COOKIE))
 
-    @router.get("/chat", response_class=HTMLResponse)
-    def page(request: Request):
-        db = deps.connect()
-        try:
-            ok = open_conversation(db, request) is not None
-        finally:
-            db.close()
-        return HTMLResponse(env.get_template("chat.html").render(
-            notice=NOTICE, enabled=bool(code), logged_in=ok))
+    @router.get("/chat")
+    def old_chat():
+        return RedirectResponse("/", status_code=303)
 
-    @router.post("/chat/access")
-    async def access(request: Request):
-        client = request.client.host if request.client else "?"
-        if not code:
-            return JSONResponse({"error": "The chat is not available yet."}, status_code=503)
+    @router.get("/", response_class=HTMLResponse)
+    def page(request: Request):
+        return HTMLResponse(env.get_template("chat.html").render(
+            notice=NOTICE, csrf=request.state.session["csrf"], active="chat", suggestions=SUGGESTIONS))
+
+    @router.post("/chat/new")
+    async def new_chat(request: Request):
         if not request.headers.get("content-type", "").startswith("application/json"):
             return JSONResponse({"error": "JSON only"}, status_code=415)
-        if access_rate.count(client) >= ACCESS_ATTEMPTS:
-            return JSONResponse({"error": "Too many attempts. Wait a minute."}, status_code=429)
-        body = await _json(request)
-        given = str(body.get("code", "")) if isinstance(body, dict) else ""
-        if not hmac.compare_digest(given.encode(), code.encode()):
-            access_rate.allow(client)
-            return JSONResponse({"error": "That code is not right."}, status_code=403)
+        response = JSONResponse({"messages": []})
         db = deps.connect()
         try:
-            sess = sessions.Sessions(db)
-            sess.purge_expired()
-            token, _ = sess.create()
+            start_conversation(db, response, request)
         finally:
             db.close()
-        response = JSONResponse({"ok": True})
-        response.set_cookie(sessions.COOKIE, token, max_age=sessions.EXPIRY_DAYS * 86400, httponly=True,
-                            samesite="lax", secure=request.url.scheme == "https")
         return response
 
     @router.get("/chat/messages")
@@ -80,8 +78,8 @@ def make_router(deps: Deps, limiter: RateLimiter | None = None) -> APIRouter:
         db = deps.connect()
         try:
             cid = open_conversation(db, request)
-            if cid is None:
-                return JSONResponse({"error": "no conversation"}, status_code=401)
+            if cid is None:                                  # first visit: nothing to show yet
+                return {"messages": []}
             return {"messages": sessions.visible_messages(db, cid)}
         finally:
             db.close()
@@ -103,8 +101,10 @@ def make_router(deps: Deps, limiter: RateLimiter | None = None) -> APIRouter:
             try:
                 sess = sessions.Sessions(db)
                 cid = sess.lookup(request.cookies.get(sessions.COOKIE))
-                if cid is None:
-                    return JSONResponse({"error": "no conversation"}, status_code=401)
+                created = None
+                if cid is None:                              # the first message starts the conversation
+                    created = JSONResponse({})
+                    cid = start_conversation(db, created, request)
                 if not rate.allow(cid):
                     return JSONResponse({"error": "Too many messages. Please wait a moment."}, status_code=429)
                 if limits.daily_cap_reached(db, raw):
@@ -114,7 +114,12 @@ def make_router(deps: Deps, limiter: RateLimiter | None = None) -> APIRouter:
                 sess.follow_scheme(cid, outcome.scheme_isin, outcome.mentions, last)
                 if outcome.status == "drafted" and outcome.kind == "answer":   # passed review: send it now
                     sessions.mark_answered(db, outcome.question_id)
-                return {"messages": sessions.visible_messages(db, cid)}
+                data = {"messages": sessions.visible_messages(db, cid)}
+                if created is None:
+                    return data
+                created.body = json.dumps(data).encode()
+                created.headers["content-length"] = str(len(created.body))
+                return created
             finally:
                 db.close()
 

@@ -14,8 +14,6 @@ from tests.fakes.mcp import FakeMcp
 from tests.fakes.model import FakeModel
 from tests.indexing.helpers import make_inputs
 
-PASSWORD = "staff-pass"
-CODE = "investor-code"
 WORKFLOW = "w" * 40
 
 
@@ -33,8 +31,8 @@ def index(tmp_path):
 class Env:
     """The app under test plus handles for scripting the model and the MCP fake."""
 
-    def __init__(self, index, tmp_path, code=CODE):
-        self.settings = Settings(staff_password=PASSWORD, session_secret="s" * 32, investor_access_code=code,
+    def __init__(self, index, tmp_path):
+        self.settings = Settings(session_secret="s" * 32,
                                  workflow_token=WORKFLOW, google_doc_id="DOC1",
                                  email_recipients=["team@example.com"], data_dir=tmp_path,
                                  app_db=tmp_path / "app.db")
@@ -56,13 +54,11 @@ class Env:
 
     def staff(self) -> tuple[TestClient, str]:
         c = self.client()
-        r = c.post("/login", data={"password": PASSWORD})
-        assert r.status_code == 303
         return c, csrf_of(c.get("/queue").text)
 
-    def investor(self, code=CODE) -> TestClient:
+    def investor(self) -> TestClient:
         c = self.client()
-        assert c.post("/chat/access", json={"code": code}).status_code == 200
+        assert c.post("/chat/new", json={}).status_code == 200
         return c
 
 

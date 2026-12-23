@@ -5,7 +5,7 @@ import pytest
 from app.actions import gate
 from app.db.payloads import payload_hash
 from tests.agents.test_coordinator import PASS, facts_turn, good_draft, route
-from tests.web.conftest import PASSWORD, WORKFLOW, Env
+from tests.web.conftest import WORKFLOW, Env
 
 
 def snapshot(db):
@@ -47,33 +47,20 @@ def approve(env, c, csrf, action_id):
     return c.post(f"/actions/{action_id}/approve", data={"csrf": csrf, "payload_hash": shown})
 
 
-# ---- login, session, CSRF -----------------------------------------------------------------------------------
-@pytest.mark.parametrize("path", ["/queue", "/pulse", "/sources", "/approvals", "/explainers", "/"])
-def test_staff_views_need_a_login(env, path):
-    r = env.client().get(path)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+# ---- no login: session, CSRF -------------------------------------------------------------------------------
+@pytest.mark.parametrize("path", ["/queue", "/pulse", "/sources", "/approvals", "/explainers"])
+def test_staff_views_open_without_a_login(env, path):
+    assert env.client().get(path).status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/questions", "/drafts/x/approve", "/actions/x/approve", "/runs/weekly",
-                                  "/explainers/x/retire", "/actions/x/edit", "/explainers/x/approve"])
-def test_staff_posts_need_a_login(env, path):
-    assert env.client().post(path, data={"csrf": "x"}).status_code == 401
+def test_the_old_login_page_goes_to_the_home_page(env):
+    r = env.client().get("/login")
+    assert r.status_code == 303 and r.headers["location"] == "/"
 
 
-def test_wrong_password_is_refused_and_throttled(env):
-    c = env.client()
-    for _ in range(5):
-        assert c.post("/login", data={"password": "nope"}).status_code == 401
-    assert c.post("/login", data={"password": PASSWORD}).status_code == 429     # locked out for the minute
-
-
-def test_no_password_configured_means_nobody_logs_in(index, tmp_path):
-    e = Env(index, tmp_path)
-    e.deps.settings = e.settings.__class__(**{**e.settings.__dict__, "staff_password": ""})
-    from app.main import create_app
-    app = create_app(e.deps)
-    from fastapi.testclient import TestClient
-    assert TestClient(app).post("/login", data={"password": ""}).status_code == 401
+def test_every_visitor_gets_an_httponly_signed_session(env):
+    r = env.client().get("/queue")
+    assert "staff_session=" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]
 
 
 def test_post_without_the_csrf_token_is_refused(env):
@@ -84,25 +71,21 @@ def test_post_without_the_csrf_token_is_refused(env):
     assert db.execute("SELECT COUNT(*) FROM questions").fetchone() == (0,)
 
 
-def test_a_forged_cookie_is_refused(env):
+def test_a_forged_cookie_is_replaced_and_its_csrf_token_is_useless(env):
     c = env.client()
     c.cookies.set("staff_session", "eyJ1c2VyIjoic3RhZmYiLCJjc3JmIjoieCIsImV4cCI6OTk5OTk5OTk5OTl9.forged")
-    assert c.get("/queue").status_code == 303
+    assert c.post("/questions", data={"text": "hello", "csrf": "x"}).status_code == 403
 
 
-def test_logout_ends_the_session(env):
-    c, csrf = env.staff()
-    r = c.post("/logout", data={"csrf": csrf})
-    assert r.status_code == 303
-    assert c.get("/queue").status_code == 303
+def test_a_post_from_another_site_has_no_csrf_token_and_is_refused(env):
+    assert env.client().post("/questions", data={"text": "hello"}).status_code == 403
 
 
 def test_the_workflow_token_opens_nothing_but_the_weekly_run(env):
     c = env.client()
     h = {"Authorization": f"Bearer {WORKFLOW}"}
-    assert c.get("/queue", headers=h).status_code == 303
-    assert c.post("/questions", headers=h, data={"text": "x"}).status_code == 401
-    assert c.post("/actions/x/approve", headers=h).status_code == 401
+    assert c.post("/questions", headers=h, data={"text": "x"}).status_code == 403
+    assert c.post("/actions/x/approve", headers=h).status_code == 403
 
 
 # ---- queue -------------------------------------------------------------------------------------------------
@@ -321,7 +304,7 @@ def test_run_now_starts_a_run_once_and_the_workflow_token_may_too(env):
     db.commit()
     assert env.client().post("/runs/weekly", headers={"Authorization": f"Bearer {WORKFLOW}"}).status_code == 409
     assert len(env.started) == 2
-    assert env.client().post("/runs/weekly", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert env.client().post("/runs/weekly", headers={"Authorization": "Bearer wrong"}).status_code == 403
 
 
 def test_sources_panel_links_claims_to_sources_and_reviews(env):

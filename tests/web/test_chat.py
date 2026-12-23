@@ -6,7 +6,6 @@ from app.agents.models import Draft
 from app.chat import limits, sessions
 from app.guardrails import templates
 from tests.agents.test_coordinator import PASS, facts_turn, good_draft, route
-from tests.web.conftest import CODE, Env
 
 Q = "What is the expense ratio of Alpha Equity Fund?"
 
@@ -23,42 +22,38 @@ def answer_script(env):
     env.script(orchestrator=[route()], rag=[facts_turn(), good_draft()], reviewer=[PASS])
 
 
-# ---- access -----------------------------------------------------------------------------------------------
-def test_chat_page_loads_with_the_facts_only_notice(env):
-    page = env.client().get("/chat").text
-    assert "Facts only, no investment advice" in page and "Access code" in page
+# ---- access: there is none, the page opens straight into the chat --------------------------------------------
+def test_home_page_is_the_chat_with_the_facts_only_notice_and_no_gate(env):
+    page = env.client().get("/").text
+    assert "Facts only, no investment advice" in page and "Access code" not in page and "password" not in page.lower()
+    assert "Weekly pulse" in page                                  # the staff console is in the same interface
+    assert env.client().get("/chat").headers["location"] == "/"
 
 
-def test_chat_is_off_when_no_access_code_is_configured(index, tmp_path):
-    e = Env(index, tmp_path, code="")
-    c = e.client()
-    assert "not available" in c.get("/chat").text
-    assert c.post("/chat/access", json={"code": ""}).status_code == 503
+def test_no_cookie_means_an_empty_history_not_an_error(env):
+    assert env.client().get("/chat/messages").json() == {"messages": []}
 
 
-def test_wrong_code_is_refused_and_attempts_are_limited(env):
+def test_the_first_message_starts_a_conversation_with_an_httponly_random_cookie(env):
+    answer_script(env)
     c = env.client()
-    for _ in range(8):
-        assert c.post("/chat/access", json={"code": "nope"}).status_code == 403
-    assert c.post("/chat/access", json={"code": CODE}).status_code == 429
-
-
-def test_the_right_code_gives_an_httponly_cookie_that_holds_only_a_random_token(env):
-    c = env.client()
-    r = c.post("/chat/access", json={"code": CODE})
+    r = say(c, Q)
     cookie = r.headers["set-cookie"]
+    assert r.status_code == 200 and last(r)["state"] == "answered"
     assert "chat_token=" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie and "Max-Age=2592000" in cookie
     token = c.cookies.get("chat_token")
-    db = env.db()
-    (stored,) = db.execute("SELECT token_hash FROM conversations").fetchone()
+    (stored,) = env.db().execute("SELECT token_hash FROM conversations").fetchone()
     assert stored != token and len(token) >= 40
 
 
-def test_no_cookie_no_messages(env):
-    c = env.client()
-    assert c.get("/chat/messages").status_code == 401
-    assert say(c, Q).status_code == 401
-    assert say(env.client(), Q).status_code == 401
+def test_new_chat_starts_an_empty_conversation(env):
+    answer_script(env)
+    c = env.investor()
+    say(c, Q)
+    assert len(c.get("/chat/messages").json()["messages"]) == 1
+    assert c.post("/chat/new", json={}).status_code == 200
+    assert c.get("/chat/messages").json() == {"messages": []}
+    assert c.post("/chat/new", data={"a": "b"}).status_code == 415
 
 
 def test_a_form_post_is_refused_so_other_sites_cannot_post_for_a_visitor(env):
@@ -201,28 +196,13 @@ def test_a_made_up_or_stolen_looking_token_gets_nothing(env):
     env.investor()
     c = env.client()
     c.cookies.set("chat_token", "A" * 43)
-    assert c.get("/chat/messages").status_code == 401
+    assert c.get("/chat/messages").json() == {"messages": []}
 
 
-def test_chat_visitors_cannot_call_staff_routes(env):
-    seed = env.db()
-    seed.execute("INSERT INTO weekly_runs (run_id, started_at, status) VALUES ('r','t','completed')")
-    seed.execute("INSERT INTO actions (action_id, run_id, type, target, payload, payload_hash, created_at) VALUES"
-                 " ('a1','r','doc_append_pulse','DOC1','p','h','t')")
-    seed.commit()
+def test_the_chat_cookie_is_not_a_staff_session_and_staff_posts_still_need_csrf(env):
     c = env.investor()
-    for path in ("/queue", "/pulse", "/sources", "/approvals", "/explainers"):
-        assert c.get(path).status_code == 303
-    for path in ("/questions", "/drafts/x/approve", "/drafts/x/edit", "/drafts/x/reject", "/actions/a1/approve",
-                 "/actions/a1/reject", "/runs/weekly", "/explainers/x/retire"):
-        assert c.post(path, data={"csrf": "x"}).status_code == 401
+    assert c.post("/questions", data={"text": "x", "csrf": "x"}).status_code == 403
     assert env.mcp.calls == [] and env.started == []
-    assert env.db().execute("SELECT status FROM actions").fetchone() == ("pending",)
-
-
-def test_the_staff_cookie_does_not_open_a_conversation(env):
-    staff, _ = env.staff()
-    assert staff.get("/chat/messages").status_code == 401
 
 
 def test_expired_conversations_stop_working(env):
@@ -230,7 +210,7 @@ def test_expired_conversations_stop_working(env):
     db = env.db()
     db.execute("UPDATE conversations SET expires_at = '2000-01-01T00:00:00+00:00'")
     db.commit()
-    assert c.get("/chat/messages").status_code == 401
+    assert c.get("/chat/messages").json() == {"messages": []}          # an expired chat starts empty again
     assert sessions.Sessions(db).purge_expired() == 1
     assert db.execute("SELECT COUNT(*) FROM conversations").fetchone() == (0,)
 
@@ -288,7 +268,7 @@ def test_model_calls_today_counts_only_questions_that_reached_the_model(env):
 
 
 def test_the_page_uses_text_nodes_so_typed_html_cannot_run(env):
-    page = env.client().get("/chat").text
+    page = env.client().get("/").text
     assert "textContent" in page and "innerHTML" not in page
 
 

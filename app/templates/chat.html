@@ -1,66 +1,96 @@
-{% import "components.html" as ui %}<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mutual fund facts</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
-<style>{% include "styles.css" %}</style></head><body><main class="chat">
-<header class="page-head"><h1>Mutual fund facts</h1></header>
-<div class="banner">{{ ui.icon('info') }}<p>{{ notice }}</p></div>
-{% if not enabled %}<p class="empty-state">The chat is not available yet.</p>{% else %}
-<div id="gate" class="card" {% if logged_in %}hidden{% endif %}><label>Access code <input id="code" type="password"></label> <button id="enter" class="primary">Enter</button><p id="gerr" class="error-text" role="alert"></p></div>
-<div id="chat" {% if not logged_in %}hidden{% endif %}>
-<div id="log" aria-live="polite"></div>
-<div class="composer"><p id="busy" class="muted" role="status"></p><p id="err" class="error-text" role="alert"></p>
-<div class="line"><input id="text" type="text" maxlength="500" placeholder="Ask a question about a scheme or the app" aria-label="Your question"><button id="send" class="primary">Send</button></div></div>
+{% set active = "chat" %}{% extends "base.html" %}{% import "components.html" as ui %}
+{% block title %}Mutual fund facts{% endblock %}
+{% block mainclass %}chat-main{% endblock %}
+{% block body %}
+<section class="cx" id="cx">
+<header class="cx-top"><h1>Mutual fund facts</h1>
+<button type="button" id="new" class="ghost" title="Start a new chat">{{ ui.icon('plus') }}New chat</button></header>
+
+<div class="cx-scroll" id="scroll"><div class="cx-col">
+<div id="welcome" class="welcome">
+<div class="orb" aria-hidden="true"></div>
+<h2>Hello, what would you like to know?</h2>
+<p>Ask about a scheme's expense ratio, exit load, SIP minimum, riskometer or benchmark, or how to do something in the app. Answers come from official sources and are always linked.</p>
+<div class="suggest">{% for s in suggestions %}<button type="button" class="card-btn" data-q="{{ s }}">{{ s }}</button>{% endfor %}</div>
 </div>
+<div id="log" aria-live="polite"></div>
+</div></div>
+
+<div class="cx-bottom"><div class="cx-col">
+<p id="err" class="error-text" role="alert"></p>
+<form id="form" class="prompt">
+<textarea id="text" rows="1" maxlength="500" placeholder="Ask about a mutual fund scheme or the app" aria-label="Your question"></textarea>
+<button id="send" class="send" type="submit" aria-label="Send" disabled>{{ ui.icon('send') }}</button>
+</form>
+<p class="fine">{{ notice }}</p>
+</div></div>
+</section>
+
 <script>
 const $ = id => document.getElementById(id);
-function addText(parent, text){ // text only; links are made from plain https:// tokens
+const log = $('log'), box = $('text'), scroller = $('scroll');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shown = '', timer = null, sending = false, seen = new Set(), first = true;
+
+function addText(parent, text){            // text only; links are made from plain https:// tokens
   text.split(/(https?:\/\/\S+)/).forEach(part => {
     if (/^https?:\/\//.test(part)) { const a = document.createElement('a'); a.href = part; a.textContent = part; a.target = '_blank'; a.rel = 'noopener'; parent.appendChild(a); }
     else parent.appendChild(document.createTextNode(part)); });
 }
-let timer = null, shown = '', sending = false;
+function toBottom(){ scroller.scrollTop = scroller.scrollHeight; }
+function row(kind){ const r = document.createElement('div'); r.className = 'msg ' + kind;
+  if (kind === 'bot') { const av = document.createElement('div'); av.className = 'avatar'; av.textContent = 'G'; r.appendChild(av); }
+  const b = document.createElement('div'); b.className = 'body'; r.appendChild(b); log.appendChild(r); return b; }
+function typewrite(el, text){               // reveal a new answer gradually, like a streaming reply
+  const words = text.split(/(\s+)/); let i = 0; el.textContent = '';
+  (function step(){ const chunk = words.slice(i, i += 4).join(''); el.textContent += chunk;
+    toBottom(); if (i < words.length) setTimeout(step, 18); else { el.textContent = ''; addText(el, text); toBottom(); } })();
+}
 function draw(messages){
   clearTimeout(timer);
   if (messages.some(m => m.state === 'waiting')) timer = setTimeout(load, 5000);
+  $('welcome').hidden = messages.length > 0 || sending;
   const next = JSON.stringify(messages);
-  if (next === shown) return;               // leave the page alone while nothing has changed
-  shown = next;
-  const log = $('log'); log.textContent = '';
-  messages.forEach(m => { const q = document.createElement('div'); q.className = 'bubble me'; q.textContent = m.question; log.appendChild(q);
-    const a = document.createElement('div'); a.className = 'bubble bot';
-    if (m.state === 'waiting') { a.classList.add('waiting'); const label = document.createElement('strong'); label.textContent = 'Waiting for a staff member'; a.appendChild(label); }
-    addText(a, m.reply); log.appendChild(a); });
-  if (log.lastChild) log.lastChild.scrollIntoView({block: 'nearest'});
+  if (next === shown) return;
+  shown = next; log.textContent = '';
+  messages.forEach(m => {
+    addText(row('me'), m.question);
+    const b = row('bot');
+    if (m.state === 'waiting') { b.classList.add('waiting'); const l = document.createElement('strong'); l.textContent = 'Waiting for a staff member'; b.appendChild(l); }
+    const body = document.createElement('div'); b.appendChild(body);
+    if (!first && !seen.has(m.question_id) && m.state === 'answered' && !reduced) typewrite(body, m.reply); else addText(body, m.reply);
+    seen.add(m.question_id); });
+  first = false; toBottom();
 }
-function ended(){ clearTimeout(timer); shown = ''; $('log').textContent = ''; $('chat').hidden = true; $('gate').hidden = false;
-  $('gerr').textContent = 'Your chat session has ended. Enter the access code to start again.'; }
-async function load(){
-  let r, data;
-  try { r = await fetch('/chat/messages'); if (r.status === 401) return ended(); if (r.ok) data = await r.json(); } catch (e) {}
-  if (data) draw(data.messages);
-  else { clearTimeout(timer); timer = setTimeout(load, 15000); }   // try again after a failed check
-}
-async function post(url, body){ // {status, data}; status 0 means the server could not be reached
+function thinking(on){ const old = $('typing'); if (old) old.remove(); if (!on) return;
+  const b = row('bot'); b.parentNode.id = 'typing'; const d = document.createElement('span'); d.className = 'dots'; for (let i = 0; i < 3; i++) d.appendChild(document.createElement('i'));
+  const t = document.createElement('span'); t.className = 'muted'; t.textContent = 'Checking official sources\u2026'; b.append(d, t); toBottom(); }
+async function post(url, body){
   try { const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
     return {status: r.status, data: await r.json().catch(() => ({}))}; }
   catch (e) { return {status: 0, data: {}}; }
 }
-const FAILED = 'Something went wrong. Please try again.';
-async function enter(){ $('gerr').textContent = '';
-  const r = await post('/chat/access', {code: $('code').value});
-  if (r.status === 200) { $('code').value = ''; $('gate').hidden = true; $('chat').hidden = false; load(); }
-  else $('gerr').textContent = r.data.error || FAILED; }
-async function send(){ const text = $('text').value; if (sending || !text.trim()) return;
-  sending = true; $('send').disabled = true; $('err').textContent = ''; $('busy').textContent = 'Checking official sources\u2026';
+async function load(){
+  let data; try { const r = await fetch('/chat/messages'); if (r.ok) data = await r.json(); } catch (e) {}
+  if (data) draw(data.messages); else { clearTimeout(timer); timer = setTimeout(load, 15000); }
+}
+async function send(text){
+  text = (text || '').trim(); if (sending || !text) return;
+  sending = true; $('send').disabled = true; $('err').textContent = ''; box.value = ''; grow();
+  $('welcome').hidden = true;
+  const mine = row('me'); addText(mine, text); thinking(true); toBottom();
   const r = await post('/chat/messages', {text});
-  sending = false; $('send').disabled = false; $('busy').textContent = '';
-  if (r.status === 200) { $('text').value = ''; draw(r.data.messages); }
-  else if (r.status === 401) ended();
-  else $('err').textContent = r.data.error || FAILED; }
-$('enter').onclick = enter;
-$('send').onclick = send;
-$('code').onkeydown = e => { if (e.key === 'Enter') enter(); };
-$('text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
-{% if logged_in %}load();{% endif %}
-</script>{% endif %}</main></body></html>
+  sending = false; thinking(false);
+  if (r.status === 200) draw(r.data.messages);
+  else { mine.parentNode.remove(); box.value = text; grow(); $('err').textContent = r.data.error || 'Something went wrong. Please try again.'; $('welcome').hidden = shown !== '' && shown !== '[]'; }
+  $('send').disabled = !box.value.trim(); box.focus();
+}
+function grow(){ box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 180) + 'px'; $('send').disabled = sending || !box.value.trim(); }
+$('form').onsubmit = e => { e.preventDefault(); send(box.value); };
+box.oninput = grow;
+box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(box.value); } };
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => send(b.dataset.q));
+$('new').onclick = async () => { await post('/chat/new', {}); shown = ''; seen = new Set(); log.textContent = ''; $('welcome').hidden = false; $('err').textContent = ''; box.focus(); };
+load(); box.focus();
+</script>
+{% endblock %}

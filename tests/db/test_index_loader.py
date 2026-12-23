@@ -114,9 +114,9 @@ def test_reload_route_accepts_only_the_workflow_token_or_staff(env, tmp_path, mo
     fetch = publish(env, tmp_path, "2999-01-01T00:00:00+00:00")
     monkeypatch.setattr(index_loader.refresh, "__defaults__", (fetch,))
     anonymous = env.client()
-    assert anonymous.post("/admin/index/reload").status_code == 401
-    assert anonymous.post("/admin/index/reload", headers={"Authorization": "Bearer wrong"}).status_code == 401
-    assert env.investor().post("/admin/index/reload").status_code == 401
+    assert anonymous.post("/admin/index/reload").status_code == 403
+    assert anonymous.post("/admin/index/reload", headers={"Authorization": "Bearer wrong"}).status_code == 403
+    assert env.investor().post("/admin/index/reload").status_code == 403
     staff, csrf = env.staff()
     assert staff.post("/admin/index/reload").status_code == 403                 # no CSRF token
     done = anonymous.post("/admin/index/reload", headers={"Authorization": f"Bearer {WORKFLOW}"})

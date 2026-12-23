@@ -2,16 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Support and product feedback{% endblock %}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono&amp;display=swap">
-<style>{% include "styles.css" %}</style></head><body>
-{% if csrf %}<div class="shell">
+<style>{% include "styles.css" %}</style></head><body><div class="shell">
 <aside class="sidebar">
-<div><div class="brand">Support and feedback<span>STAFF CONSOLE</span></div>
-<nav aria-label="Staff console">
+<div><div class="brand">Groww Assistant<span>FACTS &amp; STAFF CONSOLE</span></div>
+<nav aria-label="Main">
+<a href="/" {% if active == 'chat' %}aria-current="page"{% endif %}>{{ ui.icon('chat') }}Mutual fund facts</a>
+<p class="nav-label">Staff console</p>
 {% for key, label, symbol in [('queue','Queue','inbox'), ('pulse','Weekly pulse','pulse'), ('sources','Sources','sources'), ('approvals','Approvals','approvals'), ('explainers','Explainers','explainers')] %}
 <a href="/{{ key }}" {% if active == key %}aria-current="page"{% endif %}>{{ ui.icon(symbol) }}{{ label }}</a>{% endfor %}
 </nav></div>
-<form method="post" action="/logout">{{ ui.csrf_field(csrf) }}<button>{{ ui.icon('logout') }}Log out</button></form>
 </aside>
-<main class="main">{{ self.body() }}</main>
-</div>{% else %}<main class="center">{% block body %}{% endblock %}</main>{% endif %}
+<main class="{% block mainclass %}main{% endblock %}">{% block body %}{% endblock %}</main>
+</div>
 </body></html>
