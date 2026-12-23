@@ -23,11 +23,15 @@ def answer_script(env):
 
 
 # ---- access: there is none, the page opens straight into the chat --------------------------------------------
-def test_home_page_is_the_chat_with_the_facts_only_notice_and_no_gate(env):
+def test_home_page_offers_investor_and_staff_with_no_login(env):
     page = env.client().get("/").text
+    assert 'href="/chat"' in page and 'href="/queue"' in page and "password" not in page.lower()
+
+
+def test_chat_page_has_the_facts_only_notice_and_no_gate(env):
+    page = env.client().get("/chat").text
     assert "Facts only, no investment advice" in page and "Access code" not in page and "password" not in page.lower()
-    assert "Weekly pulse" in page                                  # the staff console is in the same interface
-    assert env.client().get("/chat").headers["location"] == "/"
+    assert "Weekly pulse" in page                                  # the staff console is in the same shell
 
 
 def test_no_cookie_means_an_empty_history_not_an_error(env):
@@ -268,7 +272,7 @@ def test_model_calls_today_counts_only_questions_that_reached_the_model(env):
 
 
 def test_the_page_uses_text_nodes_so_typed_html_cannot_run(env):
-    page = env.client().get("/").text
+    page = env.client().get("/chat").text
     assert "textContent" in page and "innerHTML" not in page
 
 

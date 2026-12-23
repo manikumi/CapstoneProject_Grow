@@ -1,4 +1,4 @@
-"""Chat routes (tasks 5.13 to 5.16): GET / (the single interface), POST /chat/new, POST /chat/messages, GET /chat/messages.
+"""Chat routes (tasks 5.13 to 5.16): GET / (home with the two entrances), GET /chat (investor chat), POST /chat/new, POST /chat/messages, GET /chat/messages.
 No access code: a conversation starts when the visitor first opens the page.
 
 They call the same coordinator as the staff queue. They can reach no staff action: they use a different cookie,
@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -52,11 +52,11 @@ def make_router(deps: Deps, limiter: RateLimiter | None = None) -> APIRouter:
     def open_conversation(db, request: Request) -> str | None:
         return sessions.Sessions(db).lookup(request.cookies.get(sessions.COOKIE))
 
-    @router.get("/chat")
-    def old_chat():
-        return RedirectResponse("/", status_code=303)
-
     @router.get("/", response_class=HTMLResponse)
+    def home(request: Request):
+        return HTMLResponse(env.get_template("home.html").render(csrf=request.state.session["csrf"], active="home"))
+
+    @router.get("/chat", response_class=HTMLResponse)
     def page(request: Request):
         return HTMLResponse(env.get_template("chat.html").render(
             notice=NOTICE, csrf=request.state.session["csrf"], active="chat", suggestions=SUGGESTIONS))

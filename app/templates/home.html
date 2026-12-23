@@ -1,0 +1,11 @@
+{% set active = "home" %}{% extends "base.html" %}{% import "components.html" as ui %}
+{% block title %}Groww Assistant{% endblock %}
+{% block body %}
+<header class="page-head"><h1>Welcome</h1><p>Choose where you want to go.</p></header>
+<div class="entrances">
+<a class="entrance" href="/chat"><span class="orb small" aria-hidden="true"></span><h2>Investor</h2>
+<p>Ask factual questions about mutual fund schemes and the app, answered from official sources.</p><span class="go">Open mutual fund facts &rarr;</span></a>
+<a class="entrance" href="/queue"><span class="orb small alt" aria-hidden="true"></span><h2>Staff</h2>
+<p>Review the question queue, the weekly pulse, sources, approvals and explainers.</p><span class="go">Open staff console &rarr;</span></a>
+</div>
+{% endblock %}

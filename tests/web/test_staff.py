@@ -56,6 +56,7 @@ def test_staff_views_open_without_a_login(env, path):
 def test_the_old_login_page_goes_to_the_home_page(env):
     r = env.client().get("/login")
     assert r.status_code == 303 and r.headers["location"] == "/"
+    assert env.client().get("/").status_code == 200
 
 
 def test_every_visitor_gets_an_httponly_signed_session(env):

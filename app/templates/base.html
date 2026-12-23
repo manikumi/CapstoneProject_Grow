@@ -6,7 +6,9 @@
 <aside class="sidebar">
 <div><div class="brand">Groww Assistant<span>FACTS &amp; STAFF CONSOLE</span></div>
 <nav aria-label="Main">
-<a href="/" {% if active == 'chat' %}aria-current="page"{% endif %}>{{ ui.icon('chat') }}Mutual fund facts</a>
+<a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>{{ ui.icon('home') }}Home</a>
+<p class="nav-label">Investor</p>
+<a href="/chat" {% if active == 'chat' %}aria-current="page"{% endif %}>{{ ui.icon('chat') }}Mutual fund facts</a>
 <p class="nav-label">Staff console</p>
 {% for key, label, symbol in [('queue','Queue','inbox'), ('pulse','Weekly pulse','pulse'), ('sources','Sources','sources'), ('approvals','Approvals','approvals'), ('explainers','Explainers','explainers')] %}
 <a href="/{{ key }}" {% if active == key %}aria-current="page"{% endif %}>{{ ui.icon(symbol) }}{{ label }}</a>{% endfor %}

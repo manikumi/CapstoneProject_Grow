@@ -93,6 +93,15 @@ tbody tr:hover{background:var(--raised)}
 /* sidebar extras */
 .nav-label{font:600 11px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);padding:16px 8px 4px}
 
+/* home */
+.entrances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.entrance{display:flex;flex-direction:column;gap:10px;padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);text-decoration:none;transition:transform .15s,border-color .15s}
+.entrance:hover{transform:translateY(-3px);border-color:var(--primary)}
+.entrance p{color:var(--text-2)}
+.entrance .go{color:var(--primary);font-weight:600;margin-top:8px}
+.orb.small{width:40px;height:40px;animation:none}
+.orb.alt{background:conic-gradient(from 90deg,var(--warning),var(--primary),var(--warning))}
+
 /* chat (single interface) */
 .chat-main{height:100vh;min-width:0;display:flex}
 .cx{flex:1;display:flex;flex-direction:column;min-width:0;height:100vh;background:radial-gradient(900px 400px at 50% -10%,var(--primary-tint),transparent 70%)}
@@ -145,6 +154,7 @@ button.ghost:hover{background:var(--raised);color:var(--text);border-color:var(-
 .nav-label{display:none}
 .chat-main,.cx{height:calc(100vh - 110px);height:calc(100dvh - 110px)}
 .suggest{grid-template-columns:1fr}
+.entrances{grid-template-columns:1fr}
 .welcome{padding-top:4vh}
 .main{padding:16px}
 }
