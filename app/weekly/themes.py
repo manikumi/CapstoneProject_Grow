@@ -15,7 +15,7 @@ from app.weekly.reviews import Review
 MAX_THEMES = 5
 TOP = 3
 SAMPLE = 150              # reviews shown to theme discovery
-BATCH = 40                # reviews per labelling call
+BATCH = 20                # reviews per labelling call
 TEXT_CHARS = 300          # review text shown to a model
 MAX_CONFUSION_IDS = 8
 
@@ -84,10 +84,8 @@ def _label_batch(client: ModelClient, themes: list[ThemeDef], batch: list[Review
     out = run_structured(client, "labeller", LABEL_SYSTEM, user, LabelBatch)
     found: dict[str, int] = {}
     for item in out.labels:
-        if item.review_id not in ids:
-            raise InvalidOutput("the labeller returned an unknown review_id")
-        if not -1 <= item.theme < len(themes):
-            raise InvalidOutput("the labeller returned an unknown theme")
+        if item.review_id not in ids or not -1 <= item.theme < len(themes):
+            continue                                # an invented id or theme is dropped; the review is asked again
         found.setdefault(item.review_id, item.theme)
     return found
 
@@ -98,7 +96,13 @@ def label_reviews(client: ModelClient, themes: list[ThemeDef], reviews: list[Rev
     labels: dict[str, int] = {}
     for i in range(0, len(reviews), batch_size):
         batch = reviews[i:i + batch_size]
-        got = _label_batch(client, themes, batch)
+        try:
+            got = _label_batch(client, themes, batch)
+        except InvalidOutput:                       # too long or malformed: retry in two smaller halves
+            if len(batch) < 2:
+                raise
+            half = len(batch) // 2
+            got = _label_batch(client, themes, batch[:half]) | _label_batch(client, themes, batch[half:])
         missing = [r for r in batch if r.review_id not in got]
         if missing:
             got.update(_label_batch(client, themes, missing))
