@@ -445,13 +445,16 @@ def create_default_app() -> FastAPI:
     def start_weekly() -> None:
         import threading
 
+        from app.weekly.reviews import play_fetcher
         from app.weekly.run import WeeklyRun
         csvs = sorted((settings.data_dir / "reviews").glob("*.csv"), key=lambda p: p.stat().st_mtime)
 
         def work() -> None:
             db = open_app_db(settings.app_db)          # a connection belongs to the thread that uses it
             try:
-                WeeklyRun(db, deps.index, client, settings).start(csvs[-1] if csvs else None)
+                # no uploaded CSV (the folder is not in Git, so a fresh deploy has none): pull recent Play Store reviews
+                fetcher = None if csvs else play_fetcher()
+                WeeklyRun(db, deps.index, client, settings, fetcher=fetcher).start(csvs[-1] if csvs else None)
             finally:
                 db.close()
         threading.Thread(target=work, daemon=True).start()
